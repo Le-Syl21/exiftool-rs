@@ -363,6 +363,7 @@ pub fn cipher(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     ret(with_st(it, |s| cipher_st(s, &input)))
 }
 
+#[allow(clippy::needless_range_loop)]
 fn inv_cipher_st(s: &mut St, input: Vec<u64>) -> Value {
     let mut out: Vec<u64> = Vec::new();
 
