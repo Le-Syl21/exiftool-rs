@@ -2,6 +2,17 @@
 
 All notable changes to `exiftool-rs` are documented here.
 
+## [1.0.1] - 2026-12-02
+
+### Changed
+
+- The optional GUI (`gui` feature) is on egui and eframe 0.38.
+- sha1, sha2 and md-5 move to RustCrypto 0.11 together; other dependencies updated.
+- The code is clean under strict clippy (`-D warnings`), and CI enforces it.
+- Docs: ExifTool 13.60 and 1.0.0 everywhere 13.59 and 0.x examples remained; the parity
+  report explains its Err cells. The project site gains a timing page (Perl's exiftool
+  against exiftool-rs, per command).
+
 ## [1.0.0] - 2026-10-30
 
 exiftool-rs becomes a faithful port of Perl ExifTool 13.60: ExifTool's own
