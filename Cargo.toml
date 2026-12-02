@@ -74,7 +74,7 @@ unicode-width = "0.2"
 # (OpenGL) in place of its default wgpu, whose D3D12 backend does not build
 # on Windows; image for the icon, rfd for the file dialogs, and the Noto
 # fonts of the CJK, Arabic, Devanagari and Bengali scripts.
-eframe = { version = "0.37", optional = true, default-features = false, features = [
+eframe = { version = "0.38", optional = true, default-features = false, features = [
     "accesskit",
     "default_fonts",
     "glow",
@@ -84,7 +84,7 @@ eframe = { version = "0.37", optional = true, default-features = false, features
 ] }
 # (egui 0.37 moved its emoji and symbol fonts behind a feature: without it
 # the marks and icons of the window, ✏ 🌐 ☀ 🌙, are drawn as empty boxes)
-egui = { version = "0.37", optional = true, features = ["monochrome_emoji_fonts"] }
+egui = { version = "0.38", optional = true, features = ["monochrome_emoji_fonts"] }
 image = { version = "0.25", optional = true, default-features = false, features = ["jpeg", "png", "gif", "bmp", "tiff"] }
 rfd = { version = "0.18", optional = true }
 noto-fonts-dl = { version = "0.1.10", optional = true, features = ["ar", "bn", "hi", "ja", "ko", "zh", "zh_tw"] }
