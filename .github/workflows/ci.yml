@@ -549,7 +549,7 @@ jobs:
   sign-windows:
     needs: [build, parity]
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     environment: signing
     steps:
       - name: Install ssign (prebuilt binary from the latest release)
