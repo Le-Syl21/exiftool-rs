@@ -869,6 +869,52 @@ fn in_group(tag: &Tag, group: Option<&str>) -> bool {
     }
 }
 
+/// The tags an `MWG:` composite tag is written as (lib/Image/ExifTool/MWG.pm):
+/// (family 0 or 1 group, name). They are read back in their own groups.
+fn mwg_tags(name: &str) -> &'static [(&'static str, &'static str)] {
+    match name.to_ascii_lowercase().as_str() {
+        "keywords" => &[("IPTC", "Keywords"), ("XMP-dc", "Subject")],
+        "description" => &[("IFD0", "ImageDescription"), ("IPTC", "Caption-Abstract"), ("XMP-dc", "Description")],
+        "datetimeoriginal" => &[
+            ("ExifIFD", "DateTimeOriginal"),
+            ("ExifIFD", "SubSecTimeOriginal"),
+            ("ExifIFD", "OffsetTimeOriginal"),
+            ("IPTC", "DateCreated"),
+            ("IPTC", "TimeCreated"),
+            ("XMP-photoshop", "DateCreated"),
+        ],
+        "createdate" => &[
+            ("ExifIFD", "CreateDate"),
+            ("ExifIFD", "SubSecTimeDigitized"),
+            ("ExifIFD", "OffsetTimeDigitized"),
+            ("IPTC", "DigitalCreationDate"),
+            ("IPTC", "DigitalCreationTime"),
+            ("XMP-xmp", "CreateDate"),
+        ],
+        "modifydate" => &[("IFD0", "ModifyDate"), ("ExifIFD", "SubSecTime"), ("ExifIFD", "OffsetTime"), ("XMP-xmp", "ModifyDate")],
+        "orientation" => &[("IFD0", "Orientation")],
+        "rating" => &[("XMP-xmp", "Rating")],
+        "copyright" => &[("IFD0", "Copyright"), ("IPTC", "CopyrightNotice"), ("XMP-dc", "Rights")],
+        "creator" => &[("IFD0", "Artist"), ("IPTC", "By-line"), ("XMP-dc", "Creator")],
+        "country" => &[("IPTC", "Country-PrimaryLocationName"), ("XMP-photoshop", "Country"), ("XMP-iptcExt", "LocationShownCountryName")],
+        "state" => &[("IPTC", "Province-State"), ("XMP-photoshop", "State"), ("XMP-iptcExt", "LocationShownProvinceState")],
+        "city" => &[("IPTC", "City"), ("XMP-photoshop", "City"), ("XMP-iptcExt", "LocationShownCity")],
+        "location" => &[("IPTC", "Sub-location"), ("XMP-iptcCore", "Location"), ("XMP-iptcExt", "LocationShownSublocation")],
+        _ => &[],
+    }
+}
+
+/// The tags a request in the `MWG` group is judged by, `None` for any other
+/// group (and for an MWG tag unknown here).
+fn mwg_request(nv: &NewValue) -> Option<&'static [(&'static str, &'static str)]> {
+    nv.group.as_deref().filter(|g| g.eq_ignore_ascii_case("MWG"))?;
+    Some(mwg_tags(&nv.tag)).filter(|tags| !tags.is_empty())
+}
+
+fn is_one_of(t: &Tag, tags: &[(&str, &str)]) -> bool {
+    tags.iter().any(|(group, name)| t.name == *name && (t.group.family0 == *group || t.group.family1 == *group))
+}
+
 /// Values compared loosely: case, surrounding space and list spacing aside.
 fn same_value(a: &str, b: &str) -> bool {
     let norm = |s: &str| s.trim().split(',').map(|p| p.trim().to_ascii_lowercase()).collect::<Vec<_>>();
@@ -931,6 +977,15 @@ fn png_group_deleted(nv: &NewValue, file_type: Option<FileType>, tags: &[ReadTag
 fn request_applied(nv: &NewValue, before: &[ReadTag], after: &[ReadTag]) -> bool {
     let group = nv.group.as_deref().filter(|g| !g.is_empty());
     let all = is_all(&nv.tag);
+    if let Some(tags) = mwg_request(nv) {
+        let Some(v) = &nv.value else {
+            return !after.iter().any(|t| is_one_of(&t.tag, tags));
+        };
+        return after.iter().filter(|t| is_one_of(&t.tag, tags)).any(|t| {
+            let t = &t.tag;
+            same_value(&t.print_value, v) || same_value(&t.raw_value.to_display_string(), v) || !before.iter().any(|b| b.tag.name == t.name && b.tag.group.family1 == t.group.family1 && b.tag.print_value == t.print_value)
+        });
+    }
     match &nv.value {
         None => {
             if all && group.is_none_or(is_all) {
@@ -979,6 +1034,9 @@ fn request_changed(nv: &NewValue, before: &[ReadTag], after: &[ReadTag]) -> bool
     let Some(v) = &nv.value else { return false };
     let group = nv.group.as_deref().filter(|g| !g.is_empty());
     let new_here = |t: &Tag| !before.iter().any(|b| b.tag.name == t.name && b.tag.group.family1 == t.group.family1 && b.tag.print_value == t.print_value);
+    if let Some(tags) = mwg_request(nv) {
+        return after.iter().any(|t| is_one_of(&t.tag, tags) && new_here(&t.tag));
+    }
     after.iter().any(|t| {
         let t = &t.tag;
         let named = t.name.eq_ignore_ascii_case(&nv.tag) || same_value(&t.print_value, v) || same_value(&t.raw_value.to_display_string(), v);

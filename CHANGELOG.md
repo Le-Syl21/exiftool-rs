@@ -2,6 +2,14 @@
 
 All notable changes to `exiftool-rs` are documented here.
 
+## [1.0.2] - 2026-12-03
+
+### Fixed
+
+- Library, with `use_mwg`: writing only `MWG:` tags in place failed with "nothing to do", and
+  to another file returned 0. They are now judged by the EXIF, IPTC and XMP tags they are
+  written as, for deletions as well (#65).
+
 ## [1.0.1] - 2026-12-02
 
 ### Changed
