@@ -1,6 +1,6 @@
 # Porting the exiftool application
 
-The `exiftool` script of ExifTool 13.60 (`../exiftool/exiftool`, 5082 lines
+The `exiftool` script of ExifTool 13.64 (`../exiftool/exiftool`, 5082 lines
 before `__END__`) is ported to Rust in `src/cli/`, with the method of
 PORTING.md: faithful, sub by sub, judged at every step against Perl.
 
@@ -88,8 +88,8 @@ where the script's `if` is.
 From the repository's root, all three must pass before every commit:
 
 ```sh
-sh scripts/run_suite.sh /home/sylvain/dev/exiftool       # 114 scripts, 114 pass, 604/604 tests ok
-sh scripts/compare_images.sh /home/sylvain/dev/exiftool  # 194 identical, 0 different
+sh scripts/run_suite.sh /home/sylvain/dev/exiftool       # 115 scripts, 115 pass, 608/608 tests ok
+sh scripts/compare_images.sh /home/sylvain/dev/exiftool  # 195 identical, 0 different
 python3 -I scripts/compare_cli.py /home/sylvain/dev/exiftool   # no new differences
 ```
 
@@ -118,11 +118,11 @@ needs a Perl module the host's Perl lacks, are told apart by their kind:
 
 ### `-ver -v`
 
-`-ver` alone prints `13.60` as Perl does (scripts read it); with `-v` the
+`-ver` alone prints `13.64` as Perl does (scripts read it); with `-v` the
 lines that describe perl and its optional modules are the port's own:
 
 ```
-exiftool-rs version 1.0.0 (port of ExifTool 13.60)
+exiftool-rs version 1.0.0 (port of ExifTool 13.64)
 Rust version 1.99.1 (x86_64-unknown-linux-gnu)
 Platform: linux
 Included libraries:

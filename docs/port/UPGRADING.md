@@ -1,6 +1,6 @@
 # Moving the port to a new ExifTool release
 
-The port follows one ExifTool release (`EXIFTOOL_VERSION`, today 13.60).
+The port follows one ExifTool release (`EXIFTOOL_VERSION`, today 13.64).
 Most of a release comes with the regenerated dumps: the tables and their
 Perl strings, the anonymous subs of the tables, the module-level data, the
 Lang modules. What does not is the code: every named sub of ExifTool and
@@ -227,3 +227,70 @@ Judges against 13.60 (target/scratch/et1360, a copy of the release):
 - rawsamples: 455 files identical in both modes (print and `-n`); the
   three Hasselblad 3FR files identical in print mode and in `-n` text
   mode (Perl's `-j -n` on them was stopped after an hour).
+
+## 13.60 to 13.64 (2026-11-16, ExifTool commit 3d7a0538)
+
+Four releases at once (13.61 to 13.64). `upgrade_diff.py` found 35 subs
+changed or added, all ported:
+
+| Perl | Sub | Change |
+|---|---|---|
+| ExifTool.pm | SetByteOrder | returns the previous byte order instead of 1 (callers drop their `GetByteOrder()`: CanonVRD WrapDR4, MIE ProcessMIEGroup/WriteMIEGroup, QuickTime IdentifyTrailers, ProcessFreeGPS) |
+| ExifTool.pm | HandleTag | `MakeTagInfo => 2` adds an Unknown tag only with Verbose or Unknown; underlines between lower and upper case removed from made names |
+| ExifTool.pm | ProcessJPEG | "Invalid JUMBF sequence number" above 10000; the numbering warning says "start from 1, not 0" |
+| BuildTagLookup.pm | new | optional name/description 1:1 check (`$checkNameDesc`); no Mask warning for a tag with a ValueConv |
+| Canon.pm | AFTrackingHistory, AFTrackingHistory128 (new) | decode the AF tracking record rings of the R1/R5m2/R6m3/R8m2 and of the 128-byte bodies |
+| FLIF.pm | GetVarInt | at most 10 bytes (hang on a corrupt file, github #500) |
+| GIF.pm | ProcessGIF | a Deletable extension (C2PA) is deleted with its group |
+| GoPro.pm | ProcessGoPro | "Invalid GoPro record count" above 100000000 |
+| Jpeg2000.pm | ProcessJXLCodestream, ProcessJXL | a dirInfo and the new JXL table (HandleTag); decodes Orientation |
+| M2TS.pm | ProcessM2TS | new sync byte search over the first 4 packets (github #420) |
+| Mini.pm (new) | GetBits, SetBits, Inflate, Deflate, Process_mini, Write_mini | read/write the mif3 SlimHEIF 'mini' box, compressed EXIF and XMP |
+| QuickTime.pm | ProcessMOV | Insta360 X6 fullbox hack; mif3/msf3 ftyp (CompatibleBrand in MinorVersion); no seek check after an empty atom (github #482); 'inst' atom that looks like an Insta360 trailer |
+| QuickTimeStream.pl | ParseTag | "Maximum sample count exceeded" above 100000000 samples |
+| RIFF.pm | ProcessChunks | stops at a null tag (70Mai) |
+| WriteExif.pl | ValidateImageData | "Invalid SamplesPerPixel" above 1000 |
+| WriteExif.pl | WriteExif | ExifIFD written before SubIFD in ARW/ARQ/SR2 (github #465) |
+| WriteIPTC.pl | WriteIPTC | IPTC in IFD0 padded to 4 bytes before its digest |
+| WritePhotoshop.pl | WritePhotoshop | a resource is a subdirectory only with a SubDirectory |
+| WriteQuickTime.pl | WriteItemInfo | Xiaomi EXIF recreated in the usual format when EXIF or IFD0 is deleted (github #485) |
+| WriteQuickTime.pl | WriteMOV | MIF3 (msf3: "Can't currently write msf3 files"), EXIF preferred |
+| WriteQuickTime.pl | WriteQuickTime | Insta360 X6 fullbox and empty 'ilst'; 'inst' trailer; no "No media data" for MIF3 |
+| Writer.pl | WriteDirectory | NewIPTCDigest computed (and IFD0 padding) when IPTC is written as a block |
+| XMP.pm | FixUTF8 | linear rebuild instead of substr replacements (github #496) |
+
+Outside ExifTool's subs:
+
+- Compress::Zlib (src/modules/zlib.rs): `deflate` and `inflate` take a
+  reference to the data as well, as Compress::Raw::Zlib's deRef does
+  (Mini.pm's Deflate passes `$$block{DataPt}`).
+- The dump loader (src/runtime/pld.rs): a package hash or array that a
+  module loaded earlier already refers to gets the contents of the
+  storage the new module binds it to. Mini.pm refers to
+  `\%Image::ExifTool::Exif::orientation` without loading Exif.pm; when
+  Exif.pm came later, its `%orientation` was bound to another hash and
+  Mini's Orientation printed "Unknown (1)" (t/Mini.t, test 2).
+
+With the dumps: the new tags (Canon, DJI, FujiFilm, Nikon, Olympus,
+Pentax, Red, QuickTime 70Mai, Jpeg2000 JXL), the MIF3 and MSF3 file
+types, the `Mini` write group, and `arg_files/audio2itemlist.args` in
+ExifTool's tree.
+
+Oracles changed by 13.64 (tests/expected*): JXL.jxl and JXL2.jxl have
+Orientation; Red.r3d has the new Red tags (FocusDistance is `inf`);
+Mini.avif is new in tests/images.
+
+Judges against 13.64:
+
+- its suite: 115 scripts, 115 pass, 608/608 tests (13.60 had 114 and
+  604; the new one is t/Mini.t);
+- compare_images: 195 identical, 0 different;
+- compare_cli: cli_cases 171/171, options 192/192, program 121/121,
+  subs_a 86/86, subs_b 80/80, get_image_info 103/103, set_image_info
+  69/69, full modules 55/55. The `-diff ... -lang de` case of subs_a
+  differed once in the full run and not alone (file times, as before);
+- rawsamples: 458 files, the same in both modes (print and `-n`) but for
+  System:FileCreateDate, which the host's Perl cannot read (no
+  File::StatX) and the port reads natively. 13.61 made FixUTF8 linear,
+  so Perl's `-j -n` on the three Hasselblad 3FR files no longer times
+  out: the whole corpus runs in one pass.

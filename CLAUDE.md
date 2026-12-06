@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-exiftool-rs is a faithful Rust port of Perl ExifTool 13.60: ExifTool's own
+exiftool-rs is a faithful Rust port of Perl ExifTool 13.64: ExifTool's own
 modules, dumped and embedded (`data/`), run by a Perl interpreter written in
 Rust, with ExifTool's subs and the `exiftool` application ported to Rust one
 by one as natives. The output must be ExifTool's, for every command and
@@ -60,8 +60,8 @@ cargo build -j8 --release --features gui          # and the GUI, exiftool-rs-gui
 EXIFTOOL_DIR=~/dev/exiftool cargo test -j8 --release   # tests (skips those needing ExifTool without it)
 
 # The judges (docs/port/CLI.md), all must pass before a commit:
-bash scripts/run_suite.sh ~/dev/exiftool          # 114 scripts, 114 pass, 604/604 tests ok
-bash scripts/compare_images.sh ~/dev/exiftool     # 194 identical, 0 different
+bash scripts/run_suite.sh ~/dev/exiftool          # 115 scripts, 115 pass, 608/608 tests ok
+bash scripts/compare_images.sh ~/dev/exiftool     # 195 identical, 0 different
 PORT_BIN=$PWD/target/release/exiftool-rs python3 -I scripts/compare_cli.py ~/dev/exiftool
 
 # Windows type-check from Linux, without mingw:
