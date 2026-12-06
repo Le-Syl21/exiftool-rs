@@ -337,7 +337,9 @@ pub fn register(it: &mut Interp) {
         Ok(if want == Want::List { vec![obj, Value::Int(Z_OK)] } else { vec![obj] })
     });
     it.define_native("Compress::Zlib::inflateStream::inflate", |it, a, want| {
-        let input = arg(&a, 1).to_bytes();
+        // (the input may be a reference to the data, as with deRef_l in Compress::Raw::Zlib)
+        let input_ref = arg(&a, 1).is_scalar_ref();
+        let input = if input_ref { arg(&a, 1).deref().to_bytes() } else { arg(&a, 1).to_bytes() };
         let (out, st, used) = with_stream(&arg(&a, 0), |s| match s {
             Stream::Inflate(d) => {
                 let before = d.total_in();
@@ -348,12 +350,18 @@ pub fn register(it: &mut Interp) {
         })
         .unwrap_or((Vec::new(), Z_DATA_ERROR, 0));
         // Like Compress::Zlib, the input argument keeps what was not consumed.
-        it.set_arg(1, Value::bytes(&input[used.min(input.len())..]))?;
+        let rest = Value::bytes(&input[used.min(input.len())..]);
+        if input_ref {
+            crate::pl::set_deref(&arg(&a, 1), rest)?;
+        } else {
+            it.set_arg(1, rest)?;
+        }
         let v = if st == Z_DATA_ERROR { Value::Undef } else { Value::bytes(out) };
         Ok(if want == Want::List { vec![v, Value::Int(st)] } else { vec![v] })
     });
     it.define_native("Compress::Zlib::deflateStream::deflate", |_, a, want| {
-        let input = arg(&a, 1).to_bytes();
+        // (the input may be a reference to the data, as with deRef in Compress::Raw::Zlib)
+        let input = if arg(&a, 1).is_scalar_ref() { arg(&a, 1).deref().to_bytes() } else { arg(&a, 1).to_bytes() };
         let out = with_stream(&arg(&a, 0), |s| match s {
             Stream::Deflate(c) => {
                 let mut out = PerlBuf::fresh();

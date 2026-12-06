@@ -97,6 +97,7 @@ pub mod mie;
 pub mod miff;
 pub mod minolta;
 pub mod minolta_raw;
+pub mod mini;
 pub mod misb;
 pub mod moi;
 pub mod mpc;
@@ -293,6 +294,7 @@ pub static REGISTRARS: &[(&str, Registrar)] = &[
     ("Image::ExifTool::Microsoft", microsoft::register),
     ("Image::ExifTool::Minolta", minolta::register),
     ("Image::ExifTool::MinoltaRaw", minolta_raw::register),
+    ("Image::ExifTool::Mini", mini::register),
     ("Image::ExifTool::Nikon", nikon::register),
     ("Image::ExifTool::NikonCapture", nikon_capture::register),
     ("Image::ExifTool::NikonSettings", nikon_settings::register),
