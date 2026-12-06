@@ -149,6 +149,7 @@ pub static MODULES: &[(&str, &[u8])] = &[
     ("Image::ExifTool::MakerNotes", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/MakerNotes.pld"))),
     ("Image::ExifTool::Matroska", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/Matroska.pld"))),
     ("Image::ExifTool::Microsoft", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/Microsoft.pld"))),
+    ("Image::ExifTool::Mini", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/Mini.pld"))),
     ("Image::ExifTool::Minolta", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/Minolta.pld"))),
     ("Image::ExifTool::MinoltaRaw", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/MinoltaRaw.pld"))),
     ("Image::ExifTool::Motorola", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/Motorola.pld"))),
