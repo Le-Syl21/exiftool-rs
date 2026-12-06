@@ -258,7 +258,7 @@ pub fn parse_pid(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 /// The `$type < 0` branch of ParsePID (GPS from dashcam streams): the new `$more`.
 fn parse_pid_gps(it: &mut Interp, et: &Value, pid: &Value, data_pt: &Value) -> ER<Value> {
     let mut more = n(0);
-    pl::at(374);
+    pl::at(378);
     let data = pl::sderef(data_pt)?;
     let qt_stream = "Image::ExifTool::QuickTime::Stream";
     if let Some(c) = re(r"^(.{164})?(.{24})A[NS][EW]", "s").m(&data) {

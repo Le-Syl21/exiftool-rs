@@ -143,7 +143,7 @@ pub fn read_hidden_data(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Valu
     let raf = et.get("RAF");
     let buff = cell(Value::Undef);
     let mut pos = Value::Undef;
-    pl::at(11044);
+    pl::at(11067);
     let ok = pl::method(it, &raf, "Seek", vec![hd_off, n(0)])?.truthy()
         && pl::num_eq(&raf_read_cell(it, &raf, &buff, hd_len.clone())?, &hd_len)
         && re(r"^\x55\x26\x11\x05\0", "").is_match(&val(&buff));
@@ -195,11 +195,11 @@ pub fn process_sony_pic(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Valu
         if d.truthy() {
             d
         } else {
-            pl::at(11071);
+            pl::at(11094);
             pl::sub(&pl::length(&deref_strict(&data_pt)?), &start)
         }
     };
-    pl::at(11072);
+    pl::at(11095);
     let data = substr(it, &deref_strict(&data_pt)?, &start, Some(&len))?;
 
     // H200 panorama images have an IFD at offset 12 (non-panoramas have 0's here)
@@ -440,7 +440,7 @@ pub fn process_more_info(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Val
         if d.truthy() {
             d
         } else {
-            pl::at(11253);
+            pl::at(11276);
             pl::length(&deref_strict(&data_pt)?)
         }
     };
@@ -508,7 +508,7 @@ pub fn process_more_info(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Val
     }
     // initialize successful return value
     let rtn_val = cell(if is_writing.truthy() {
-        pl::at(11305);
+        pl::at(11328);
         substr(it, &deref_strict(&data_pt)?, &start, Some(&dir_len))?
     } else {
         n(1)
@@ -602,7 +602,7 @@ pub fn process_pmp(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (et, dir_info) = (arg(&a, 0), arg(&a, 1));
     let raf = dir_info.get("RAF");
     let buff = cell(Value::Undef);
-    pl::at(11371);
+    pl::at(11394);
     need_obj(&raf, "Read")?;
     if !pl::num_eq(&raf_read_cell(it, &raf, &buff, n(128))?, &n(128)) {
         return ret(n(0));
@@ -640,7 +640,7 @@ pub fn set_arw(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>> {
     pl::method(it, &et, "OverrideFileType", vec![pl::s("ARW")])?;
 
     // this should always be a SubIFD for models other than the A100
-    pl::at(11401);
+    pl::at(11424);
     if !(pl::str_eq(&et.get("Model"), "DSLR-A100") && pl::length(&deref_strict(&val_pt)?).to_i64() == 4) {
         return ret(n(1));
     }
@@ -666,7 +666,7 @@ pub fn finish_arw(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (et, dir_info, data_pt, image_data) = (arg(&a, 0), arg(&a, 1), arg(&a, 2), arg(&a, 3));
 
     // pre-scan IFD0 to get IFD entry offsets for each tag
-    pl::at(11426);
+    pl::at(11449);
     let data_len = pl::length(&deref_strict(&data_pt)?);
     if pl::lt(&data_len, &n(2)) {
         return ret(pl::s("Truncated IFD0"));
@@ -784,7 +784,7 @@ fn decrypt_rs(data_pt: &Value, start: &Value, len: &Value, key: &Value) -> ER<()
         pad[i] = ((pad[i - 4] ^ pad[i - 2]) << 1 | (pad[i - 3] ^ pad[i - 1]) >> 31) & 0xffffffff;
     }
     let tmpl = pl::concat(&pl::concat(&pl::concat(&pl::s("x"), start), &pl::s(" N")), &words);
-    pl::at(11507);
+    pl::at(11530);
     let mut data: Vec<u64> = match crate::perl::pack::unpack(&tmpl.to_bytes(), &deref_strict(data_pt)?.to_bytes()) {
         Ok(v) => v.iter().map(ops::to_uv).collect(),
         Err(e) => return die(e),
@@ -799,7 +799,7 @@ fn decrypt_rs(data_pt: &Value, start: &Value, len: &Value, key: &Value) -> ER<()
     }
     let packed: Vec<Value> = data.iter().map(|&x| ops::from_uv(x)).collect();
     let packed = pl::pack("N*", &packed)?;
-    pl::at(11511);
+    pl::at(11534);
     let nv = substr_assign(&data_pt.deref(), start, &pl::mul(&words, &n(4)), &packed)?;
     pl::set_deref(data_pt, nv)
 }
@@ -827,7 +827,7 @@ fn cipher_table(encipher: bool) -> ([u8; 256], [bool; 256]) {
 /// `$$dataPt =~ tr/.../.../`: returns the count, as tr.
 fn decipher_rs(data_pt: &Value, encipher: bool) -> ER<Value> {
     thread_local!(static TABLES: [([u8; 256], [bool; 256]); 2] = [cipher_table(false), cipher_table(true)]);
-    pl::at(if encipher { 11525 } else { 11527 });
+    pl::at(if encipher { 11548 } else { 11550 });
     // ($$dataPt =~ tr/// autovivifies an undefined $dataPt: no error)
     let v = if data_pt.is_undef() { Value::Undef } else { deref_strict(data_pt)? };
     if v.is_undef() {
@@ -878,11 +878,11 @@ pub fn process_enciphered(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<
         if d.truthy() {
             d
         } else {
-            pl::at(11544);
+            pl::at(11567);
             pl::sub(&pl::length(&deref_strict(&data_pt)?), &dir_start)
         }
     };
-    pl::at(11545);
+    pl::at(11568);
     let data = cell(substr(it, &deref_strict(&data_pt)?, &dir_start, Some(&dir_len))?);
     let new_dir_info = dir_info.hash_copy();
     new_dir_info.set("DataPt", rf(&data));
@@ -924,11 +924,11 @@ pub fn write_enciphered(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Valu
         if d.truthy() {
             d
         } else {
-            pl::at(11579);
+            pl::at(11602);
             pl::sub(&pl::length(&deref_strict(&data_pt)?), &dir_start)
         }
     };
-    pl::at(11580);
+    pl::at(11603);
     let data = cell(substr(it, &deref_strict(&data_pt)?, &dir_start, Some(&dir_len))?);
     let changed = et.get("CHANGED");
     decipher_rs(&rf(&data), false)?;
@@ -946,7 +946,7 @@ pub fn write_enciphered(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Valu
     *data.borrow_mut() = w;
     if pl::num_eq(&changed, &et.get("CHANGED")) {
         // nothing changed, so recover original data
-        pl::at(11598);
+        pl::at(11621);
         let orig = substr(it, &deref_strict(&data_pt)?, &dir_start, Some(&dir_len))?;
         *data.borrow_mut() = orig;
     } else if !val(&data).is_undef() {
@@ -963,7 +963,7 @@ pub fn process_rtmd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
     let (et, dir_info, tag_table_ptr) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
     let data_pt = dir_info.get("DataPt");
     let data_pos = pl::add(&or(dir_info.get("DataPos"), n(0)), &or(dir_info.get("Base"), n(0)));
-    pl::at(11614);
+    pl::at(11637);
     let end = pl::length(&deref_strict(&data_pt)?);
     if pl::lt(&end, &n(2)) {
         return ret(n(0));
@@ -1035,7 +1035,7 @@ pub fn process_srf(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>>
         //
         let count = g16u(it, &data_pt, dir_info.get("DirStart"))?;
         let dir_end = pl::add(&pl::add(&dir_info.get("DirStart"), &n(2)), &pl::mul(&count, &n(12)));
-        pl::at(11675);
+        pl::at(11698);
         if pl::gt(&pl::add(&dir_end, &n(4)), &pl::length(&deref_strict(&data_pt)?)) {
             break;
         }
@@ -1053,23 +1053,23 @@ pub fn process_srf(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>>
         if pl::num_eq(&ifd, &n(1)) {
             // get the key to decrypt IFD1
             let cp = pl::add(&start, &n(0x8ddc)); // why?
-            pl::at(11688);
+            pl::at(11711);
             if pl::gt(&pl::add(&cp, &n(1)), &pl::length(&deref_strict(&data_pt)?)) {
                 break;
             }
             let t = pl::concat(&pl::concat(&pl::s("x"), &cp), &pl::s(" C"));
-            pl::at(11689);
+            pl::at(11712);
             let c = match crate::perl::pack::unpack(&t.to_bytes(), &deref_strict(&data_pt)?.to_bytes()) {
                 Ok(v) => v.into_iter().next().unwrap_or_default(),
                 Err(e) => return die(e),
             };
             let ip = pl::add(&cp, &pl::mul(&n(4), &c));
-            pl::at(11690);
+            pl::at(11713);
             if pl::gt(&pl::add(&ip, &n(4)), &pl::length(&deref_strict(&data_pt)?)) {
                 break;
             }
             let t = pl::concat(&pl::concat(&pl::s("x"), &ip), &pl::s(" N"));
-            pl::at(11691);
+            pl::at(11714);
             key = match crate::perl::pack::unpack(&t.to_bytes(), &deref_strict(&data_pt)?.to_bytes()) {
                 Ok(v) => v.into_iter().next().unwrap_or_default(),
                 Err(e) => return die(e),
@@ -1078,7 +1078,7 @@ pub fn process_srf(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>>
         } else if pl::num_eq(&ifd, &n(2)) {
             // get the key to decrypt IFD2
             key = et.get("SRF2Key");
-            pl::at(11696);
+            pl::at(11719);
             len = pl::sub(&pl::length(&deref_strict(&data_pt)?), &next_ifd); // decrypt rest of maker notes
         } else {
             continue; // no decryption needed
@@ -1127,7 +1127,7 @@ pub fn process_sr2(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         if d.truthy() {
             d
         } else {
-            pl::at(11736);
+            pl::at(11759);
             pl::length(&deref_strict(&data_pt)?)
         }
     };
@@ -1232,7 +1232,7 @@ pub fn process_sr2(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         if !got {
             let rel = pl::sub(&offset, &data_pos);
             if pl::ge(&rel, &n(0)) && pl::lt(&pl::add(&rel, &length), &data_len) {
-                pl::at(11818);
+                pl::at(11841);
                 let s = substr(it, &deref_strict(&data_pt)?, &rel, Some(&length))?;
                 *buff.borrow_mut() = s;
                 got = val(&buff).truthy();

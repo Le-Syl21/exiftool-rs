@@ -69,7 +69,7 @@ pub fn format_icc_tag(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Valu
 
     let type_ = if pl::ge(&size, &n(8)) {
         // get data type from start of tag data
-        pl::at(1010);
+        pl::at(1011);
         substr(it, &pl::sderef(&data_pt)?, &offset, Some(&n(4)))?
     } else {
         pl::s("err")
@@ -80,7 +80,7 @@ pub fn format_icc_tag(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Valu
         if pl::ge(&size, &pl::add(&num, &n(12))) {
             let pos = pl::add(&offset, &n(12));
             let tmpl = format!("x{} c{}", pos.to_text(), num.to_text());
-            pl::at(1019);
+            pl::at(1020);
             let vals = match crate::perl::pack::unpack(tmpl.as_bytes(), &pl::sderef(&data_pt)?.to_bytes()) {
                 Ok(v) => v,
                 Err(e) => return die(e),
@@ -94,7 +94,7 @@ pub fn format_icc_tag(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Valu
         let form = get32u(it, &data_pt, pl::add(&offset, &n(8)))?;
         // format 0 is UTF-8 data
         if pl::num_eq(&form, &n(0)) {
-            pl::at(1026);
+            pl::at(1027);
             return ret(substr(it, &pl::sderef(&data_pt)?, &pl::add(&offset, &n(12)), Some(&pl::sub(&size, &n(12))))?);
         }
         // binary data and other data types treat as binary (ie. don't format)
@@ -114,19 +114,19 @@ pub fn format_icc_tag(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Valu
     }
     // signatureType
     if type_.eq_str("sig ") && pl::ge(&size, &n(12)) {
-        pl::at(1042);
+        pl::at(1043);
         return ret(substr(it, &pl::sderef(&data_pt)?, &pl::add(&offset, &n(8)), Some(&n(4)))?);
     }
     // textType
     if type_.eq_str("text") {
-        pl::at(1045);
+        pl::at(1046);
         return ret(substr(it, &pl::sderef(&data_pt)?, &pl::add(&offset, &n(8)), Some(&pl::sub(&size, &n(8))))?);
     }
     // textDescriptionType (ref 2, replaced by multiLocalizedUnicodeType)
     if type_.eq_str("desc") && pl::ge(&size, &n(12)) {
         let len = get32u(it, &data_pt, pl::add(&offset, &n(8)))?;
         if pl::ge(&size, &pl::add(&len, &n(12))) {
-            pl::at(1050);
+            pl::at(1051);
             let mut str_ = substr(it, &pl::sderef(&data_pt)?, &pl::add(&offset, &n(12)), Some(&len))?;
             re(r"\0.*", "s").subst(&mut str_, false, |_| Vec::new()); // truncate at null terminator
             return ret(str_);
@@ -178,7 +178,7 @@ pub fn process_metadata(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Valu
     let dir_len = dir_info.get("DirLen");
     let dir_end = pl::add(&dir_start, &dir_len);
 
-    pl::at(1096);
+    pl::at(1097);
     if pl::lt(&dir_len, &n(16)) || !substr(it, &pl::sderef(&data_pt)?, &dir_start, Some(&n(4)))?.eq_str("dict") {
         pl::method(it, &et, "Warn", vec![pl::s("Invalid ICC meta dictionary")])?;
         return ret(n(0));
@@ -213,7 +213,7 @@ pub fn process_metadata(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Valu
             pl::method(it, &et, "Warn", vec![pl::s("Corrupted ICC meta dictionary")])?;
             break;
         }
-        pl::at(1125);
+        pl::at(1126);
         let mut tag = substr(it, &pl::sderef(&data_pt)?, &pl::add(&dir_start, &name_ptr), Some(&name_len))?;
         let mut val = substr(it, &pl::sderef(&data_pt)?, &pl::add(&dir_start, &value_ptr), Some(&value_len))?;
         tag = pl::method(it, &et, "Decode", vec![tag, pl::s("UTF16"), pl::s("MM"), pl::s("UTF8")])?;
@@ -255,7 +255,7 @@ pub fn write_icc(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     // first make sure this is a valid ICC file (or no file at all)
     let raf = dir_info.get("RAF");
     let mut buff = Value::Undef;
-    pl::at(1154);
+    pl::at(1155);
     raf_defined(&raf, "Read")?;
     if raf_read(it, &raf, &mut buff, n(24))?.truthy() && validate_icc_impl(it, &Value::binary(buff.to_bytes()))?.truthy() {
         return ret(n(0));
@@ -309,7 +309,7 @@ pub fn write_icc_profile(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Val
 
 fn validate_icc_impl(it: &mut Interp, val_ptr: &Value) -> ER<Value> {
     let mut err = Value::Undef;
-    pl::at(1194);
+    pl::at(1195);
     let v = pl::sderef(val_ptr)?;
     if pl::lt(&pl::length(&v), &n(24)) {
         return Ok(pl::s("Invalid ICC profile"));
@@ -345,7 +345,7 @@ pub fn process_icc(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>>
     let (et, dir_info) = (arg(&a, 0), arg(&a, 1));
     let raf = dir_info.get("RAF");
     let mut buff = Value::Undef;
-    pl::at(1213);
+    pl::at(1214);
     raf_defined(&raf, "Read")?;
     if !pl::num_eq(&raf_read(it, &raf, &mut buff, n(24))?, &n(24)) {
         return ret(n(0));
@@ -399,7 +399,7 @@ pub fn process_icc_profile(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<V
         // (don't extract from AsShotICCProfile or CurrentICCProfile)
         && (!dir_info.get("Name").truthy() || dir_info.get("Name").eq_str("ICC_Profile"))
     {
-        pl::at(1259);
+        pl::at(1260);
         if data_pt.is_undef() {
             data_pt = pl::sref(Value::Undef); // (substr($$dataPt...) as a method argument autovivifies)
         }

@@ -72,7 +72,7 @@ pub fn autoload(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>> {
     let name = it.get_scalar("Image::ExifTool::Photoshop::AUTOLOAD");
     let mut args = vec![name];
     args.extend(a);
-    pl::at(717);
+    pl::at(744);
     it.call_named("Image::ExifTool::DoAutoLoad", args, want)
 }
 
@@ -131,7 +131,7 @@ pub fn process_layers_and_mask(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<V
 
         // read the layer information header
         let nn = pl::add(&pl::mul(&psiz, &n(2)), &n(2));
-        pl::at(760);
+        pl::at(787);
         if !read_eq(it, &raf, &data, &nn)? {
             return ret(n(0));
         }
@@ -226,7 +226,7 @@ fn process_layers_body(it: &mut Interp, a: Vec<Value>) -> ER<Vec<Value>> {
     let verbose = et.path(&["OPTIONS", "Verbose"]);
     let dinfo = Value::new_hash();
     dinfo.set("DataPt", rf(&buff));
-    pl::at(831);
+    pl::at(858);
     let base = tell(it, &raf)?;
     dinfo.set("Base", base);
     let mut pos = n(0);
@@ -433,7 +433,7 @@ pub fn process_document_data(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec
         }
         if dir_len.is_undef() {
             // (length $$dataPt - $start: perl parses it as length($$dataPt - $start))
-            pl::at(957);
+            pl::at(984);
             dir_len = pl::length(&pl::sub(&pl::sderef(&data_pt)?, &start));
         }
         pl::method(it, &et, "VerboseDump", vec![data_pt, pl::s("Start"), start, pl::s("Len"), dir_len.clone(), pl::s("Base"), dir_info.get("Base")])?;
@@ -573,7 +573,7 @@ pub fn process_photoshop(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Val
     //         3) Size, 4 bytes - N
     //         4) Data, N bytes
     while pl::lt(&pl::add(&pos, &n(8)), &dir_end) {
-        pl::at(1054);
+        pl::at(1081);
         let mut type_ = substr(it, &pl::sderef(&data_pt)?, &pos, Some(&n(4)))?;
         let tt_ptr;
         let (mut extra, mut val, name);
@@ -677,7 +677,7 @@ pub fn process_psd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let mut err = Value::Undef;
     let mut tag_table_ptr;
 
-    pl::at(1130);
+    pl::at(1157);
     if !read_eq(it, &raf, &data, &n(30))? {
         return ret(n(0));
     }
