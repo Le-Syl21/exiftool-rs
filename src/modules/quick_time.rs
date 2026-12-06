@@ -1708,8 +1708,7 @@ fn identify_trailers_impl(it: &mut Interp, raf: &Value) -> ER<Value> {
             typ = s("LigoGPS");
             len = get32u(it, &pl::sref(buff.clone()), n(36))?;
         } else if let Some(c) = re(r"~\0\x04\0zmie~\0\0\x06.{4}([\x10\x18])(\x04)$", "s").m(&buff).or_else(|| re(r"~\0\x04\0zmie~\0\0\x0a.{8}([\x10\x18])(\x08)$", "s").m(&buff)) {
-            let old_order = scalar(part2::get_byte_order(it, vec![], Want::Scalar))?;
-            set_byte_order(it, if cap(&c, 1).eq_str("\x10") { "MM" } else { "II" })?;
+            let old_order = set_byte_order(it, if cap(&c, 1).eq_str("\x10") { "MM" } else { "II" })?;
             typ = s("MIE");
             let bp = pl::sref(buff.clone());
             len = if cap(&c, 2).eq_str("\x04") { get32u(it, &bp, n(34))? } else { get64u(it, &bp, n(30))? };
@@ -1830,6 +1829,19 @@ fn process_mov_impl(it: &mut Interp, a: &[Value]) -> ER<Vec<Value>> {
         if verbose.truthy() {
             m(it, &et, "VerboseDir", vec![dir_info.get("DirName")])?;
         }
+        // (hack for the Insta360 X6)
+        if !(size.truthy() || dir_info.get("DirStart").truthy()) {
+            let sz = pl::unpack1("N", &tag)?;
+            pl::at(10132);
+            if pl::ge(&sz, &n(8)) && pl::le(&pl::add(&sz, &n(4)), &pl::length(&pl::sderef(&data_pt)?)) &&
+                re(r"^[a-zA-Z]{4}$", "").is_match(&substr_w(it, &pl::sderef(&data_pt)?, &n(8), Some(&n(4)))?)
+            {
+                let msg = pl::concat(&dir_info.get("DirName"), &s(" fullbox found when a simple box was expected"));
+                m(it, &et, "Warn", vec![msg])?;
+                size = sz;
+                raf_read(it, &raf, &mut tag, n(4))?;
+            }
+        }
     } else {
         // check on file type if called with a RAF
         if !tag_table_ptr.get(tag.to_bytes()).truthy() {
@@ -1844,9 +1856,16 @@ fn process_mov_impl(it: &mut Interp, a: &[Value]) -> ER<Vec<Value>> {
                     m(it, &et, "Warn", vec![s("Seek error")])?;
                     return ret(n(0));
                 }
-                let typ = substr_w(it, &buff, &n(0), Some(&n(4)))?;
+                let mut typ = substr_w(it, &buff, &n(0), Some(&n(4)))?;
                 et.set("save_ftyp", typ.clone());
                 // see if we know the extension for this file type
+                if re(r"^(mif3|msf3)$", "").is_match(&typ) && pl::ge(&size, &n(16)) {
+                    // mif3 puts CompatibleBrand in the place of MinorVersion (grrr)
+                    typ = substr_w(it, &buff, &n(4), Some(&n(4)))?;
+                    if !lex_hash(it, "ftypLookup").get(typ.to_bytes()).truthy() {
+                        typ = s("HEIF");
+                    }
+                }
                 let fl = lex_hash(it, "ftypLookup").get(typ.to_bytes());
                 let fm = if fl.truthy() { re(r"\(\.(\w+)", "").m(&fl) } else { None };
                 if let Some(c) = fm {
@@ -2645,8 +2664,7 @@ fn process_mov_impl(it: &mut Interp, a: &[Value]) -> ER<Vec<Value>> {
                 m(it, &et, "ProcessDirectory", vec![sub_dir_info, sub_table, proc])?;
                 m(it, &raf, "Seek", vec![seek_to.clone()])?;
             }
-            let ok = m(it, &raf, "Seek", vec![pl::sub(&seek_to, &n(1))])?.truthy() &&pl::num_eq(&raf_read(it, &raf, &mut buff, n(1))?, &n(1));
-            if !ok {
+            if size.truthy() && !(m(it, &raf, "Seek", vec![pl::sub(&seek_to, &n(1))])?.truthy() && pl::num_eq(&raf_read(it, &raf, &mut buff, n(1))?, &n(1))) {
                 if re(r"^<b[r>]", "").is_match(&pl::pack("N", &[size.clone()])?) {
                     // check for corrupted HEIC file downloaded from heic.digital
                     warn_str = pl::sprintf("Extraneous HTML text appended to file at offset 0x%x", &[last_pos.clone()]);
@@ -2666,8 +2684,17 @@ fn process_mov_impl(it: &mut Interp, a: &[Value]) -> ER<Vec<Value>> {
         }
         last_pos = pl::add(&raf_tell(it, &raf)?, &dir_base);
         if trailer.truthy() && pl::ge(&last_pos, &trailer.at(1)) {
-            let msg = pl::sprintf("%s trailer at offset 0x%x (%d bytes)", &[trailer.at(0), trailer.at(1), trailer.at(2)]);
-            m(it, &et, "Warn", vec![msg, n(1)])?;
+            // (the Perl assigns $lastPos in this condition: kept as is)
+            let is_inst = tag.eq_str("inst") && trailer.at(0).eq_str("Insta360") && {
+                last_pos = pl::add(&trailer.at(1), &trailer.at(2));
+                last_pos.truthy()
+            };
+            if is_inst {
+                trailer = Value::Undef;
+            } else {
+                let msg = pl::sprintf("%s trailer at offset 0x%x (%d bytes)", &[trailer.at(0), trailer.at(1), trailer.at(2)]);
+                m(it, &et, "Warn", vec![msg, n(1)])?;
+            }
             break;
         }
         if !pl::num_eq(&raf_read(it, &raf, &mut buff, n(8))?, &n(8)) {

@@ -890,7 +890,7 @@ fn set_unpack_std(it: &mut Interp, from: &str) {
 
 /// Set byte ordering
 /// Inputs: 0) 'MM'=motorola, 'II'=intel (will translate 'BigEndian', 'LittleEndian')
-/// Returns: 1 on success
+/// Returns: previous byte-order setting on success, or false ("0") on failure
 pub fn set_byte_order(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let mut order = arg(&a, 0);
 
@@ -920,6 +920,7 @@ pub fn set_byte_order(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
         pl::warn(it, &pl::sprintf("Unknown native byte order! (pattern %x)\n", &[val]).to_text())?;
         return ret(n(0));
     };
+    let old_order = pkg_scalar(it, "currentByteOrder").borrow().clone();
     *pkg_scalar(it, "currentByteOrder").borrow_mut() = order.clone(); // save current byte order
 
     // swap bytes if our native CPU byte ordering is not the same as the EXIF
@@ -930,7 +931,7 @@ pub fn set_byte_order(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
     // 1 is '000000000000f03f' on an x86 -- so check for both, but which is correct?)
     let pack1d = pack_v(b"d", &[n(1)])?.to_bytes();
     *pkg_scalar(it, "swapWords").borrow_mut() = Value::from(&pack1d[..] == b"\0\0\x0f\xf3\0\0\0\0" || &pack1d[..] == b"\0\0\xf0\x3f\0\0\0\0");
-    ret(n(1))
+    ret(old_order)
 }
 
 /// Change byte order

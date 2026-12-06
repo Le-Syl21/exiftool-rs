@@ -2733,6 +2733,15 @@ pub fn write_directory(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value
         if out.truthy() {
             print_out(it, &out, cat(&[&s(&format!("  {verb} ")), &block_name, &s(" as a block\n")]))?;
         }
+        // hack to pad if necessary and calculate NewIPTCDigest when writing IPTC
+        if pl::str_eq(&block_name, "IPTC") && pl::eval_block(it, |it| crate::runtime::require(it, "Digest::MD5"))?.is_some() {
+            let l = length_of(&new_val);
+            if dir_info.get("Parent").truthy() && dir_info.get("Parent").eq_str("IFD0") && l & 3 != 0 {
+                new_val = pl::concat(&new_val, &Value::bytes(vec![0u8; (4 - (l & 3)) as usize]));
+            }
+            let d = pl::call(it, "Digest::MD5::md5", vec![new_val.clone()])?;
+            self_.set("NewIPTCDigest", d);
+        }
         pre_inc(&self_, "CHANGED");
         return ret(new_val);
     }

@@ -1000,8 +1000,7 @@ pub fn write_mie_group(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value
             subdir_info.set("OutFile", outfile.clone());
             subdir_info.set("Parent", sub_dir_name.clone());
             subdir_info.set("IsCompressed", dir_info.get("IsCompressed"));
-            let old_order = byte_order(it)?;
-            set_byte_order(it, if band(&format, 0x08).truthy() { s("II") } else { s("MM") })?;
+            let old_order = set_byte_order(it, if band(&format, 0x08).truthy() { s("II") } else { s("MM") })?;
             msg = write_mie_group_rs(it, &et, subdir_info, &sub_table_ptr)?;
             set_byte_order(it, old_order)?;
             if msg.truthy() {
@@ -1249,8 +1248,7 @@ pub fn process_mie_group(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Val
                 subdir_info.set("RAF", r);
             }
 
-            let old_order = byte_order(it)?;
-            set_byte_order(it, if band(&format, 0x08).truthy() { s("II") } else { s("MM") })?;
+            let old_order = set_byte_order(it, if band(&format, 0x08).truthy() { s("II") } else { s("MM") })?;
             msg = process_mie_group_rs(it, &et, subdir_info, &sub_table_ptr)?;
             set_byte_order(it, old_order)?;
             et.set("SET_GROUP1", grp1.clone()); // restore this group1 name

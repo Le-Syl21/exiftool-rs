@@ -406,8 +406,7 @@ pub fn process_ihl_exif(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Valu
 
 fn wrap_dr4_impl(it: &mut Interp, v: &Value) -> ER<Value> {
     let nn = pl::length(v);
-    let old_order = et(it, "GetByteOrder", vec![])?;
-    et(it, "SetByteOrder", vec![pl::s("MM")])?;
+    let old_order = et(it, "SetByteOrder", vec![pl::s("MM")])?;
     let blank_header = val(&crate::runtime::lex_scalar(it, MODULE, "blankHeader"));
     let blank_footer = val(&crate::runtime::lex_scalar(it, MODULE, "blankFooter"));
     let a = et(it, "Set32u", vec![pl::add(&nn, &n(8))])?;

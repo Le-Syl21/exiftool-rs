@@ -1413,8 +1413,7 @@ pub fn process_free_gps(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Valu
     }
 
     let debug = opt(it, &et, "Debug")?;
-    let old_order = get_byte_order(it)?;
-    set_byte_order(it, s("II"))?;
+    let old_order = set_byte_order(it, s("II"))?;
     et.set("FoundEmbedded", n(1));
 
     if sub_str(&data, 18, 8).to_bytes()[..] == b"\xaa\xaa\xf2\xe1\xf0\xee\x54\x54"[..] {
@@ -2513,6 +2512,10 @@ fn parse_tag_impl(it: &mut Interp, a: &[Value]) -> ER<()> {
                 *r.borrow_mut() = v;
             }
         };
+        if pl::gt(&num, &n(100000000)) {
+            warn(it, &et, s("Maximum sample count exceeded. Not extracting timed metadata"))?;
+            return Ok(());
+        }
         if t("stsz") {
             if pl::num_eq(&sz, &n(0)) {
                 set(read_value_list(it, &data_pt, n(12), s("int32u"), num.clone(), n(data_len - 12))?);

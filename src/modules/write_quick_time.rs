@@ -918,17 +918,24 @@ fn write_item_info_v(it: &mut Interp, et: &Value, dir_info: &Value, outfile: &Va
                 hdr = pl::substr(&buff, 0, Some(pl::add(&n(4), &pl::unpack1("N", &buff)?).to_i64()));
                 strt = len_of(&hdr);
                 if pl::num_eq(&len_of(&hdr), &n(14)) && &pl::substr(&hdr, 4, Some(2)).to_bytes()[..] == b"\xff\xe1" {
-                    proc_ = Value::Code(it.sub_ref("Image::ExifTool::WriteJPEG"));
-                    // (use EXIF table so the group names will be correct for deleting as a group)
-                    more_dir_info.set("XiaomiMess", n(1));
-                    more_dir_info.set("OutFile", new_val2.clone());
-                    let class = s("File::RandomAccess");
-                    let new_raf = it.call_method(&class, "new", vec![class.clone(), pl::sref(buff.clone())], Want::Scalar)?.pop().unwrap_or_default();
-                    more_dir_info.set("RAF", new_raf);
-                    pl::set_deref(&new_val2, s(""))?;
-                    et.get_or_new_hash("EDIT_DIRS").set("APP1", s("JPEG")); // must parse into JPEG APP1
-                    raf_seek(it, &raf, n(4), 0)?; // (skip size)
-                    hdr = s("");
+                    if et.path(&["DEL_GROUP"]).get("EXIF").truthy() || et.path(&["DEL_GROUP"]).get("IFD0").truthy() {
+                        // recreate EXIF in the usual format (no Xiaomi mess)
+                        hdr = Value::bytes(b"\0\0\0\x06Exif\0\0");
+                        strt = n(0);
+                        buff = s("");
+                    } else {
+                        proc_ = Value::Code(it.sub_ref("Image::ExifTool::WriteJPEG"));
+                        // (use EXIF table so the group names will be correct for deleting as a group)
+                        more_dir_info.set("XiaomiMess", n(1));
+                        more_dir_info.set("OutFile", new_val2.clone());
+                        let class = s("File::RandomAccess");
+                        let new_raf = it.call_method(&class, "new", vec![class.clone(), pl::sref(buff.clone())], Want::Scalar)?.pop().unwrap_or_default();
+                        more_dir_info.set("RAF", new_raf);
+                        pl::set_deref(&new_val2, s(""))?;
+                        et.get_or_new_hash("EDIT_DIRS").set("APP1", s("JPEG")); // must parse into JPEG APP1
+                        raf_seek(it, &raf, n(4), 0)?; // (skip size)
+                        hdr = s("");
+                    }
                 }
             } else {
                 warn(it, et, s("Invalid Exif header"))?;
@@ -1465,10 +1472,20 @@ fn write_quick_time_v(it: &mut Interp, et: &Value, dir_info: &Value, tag_table_p
         last_pos = raf_tell(it, &raf)?;
         // stop processing if we reached a known trailer
         if trailer.truthy() && pl::ge(&last_pos, &trailer.at(1)) {
-            if !pl::num_eq(&last_pos, &trailer.at(1)) {
-                err_str = cat!("Corrupted ", trailer.at(0), " trailer");
+            // account for 'inst' atom at end of file that looks like an Insta260 trailer
+            // (the Perl assigns $lastPos in this condition: kept as is)
+            let is_inst = tag.eq_str("inst") && trailer.at(0).eq_str("Insta360") && {
+                last_pos = pl::add(&trailer.at(1), &trailer.at(2));
+                last_pos.truthy()
+            };
+            if is_inst {
+                trailer = Value::Undef;
+            } else {
+                if !pl::num_eq(&last_pos, &trailer.at(1)) {
+                    err_str = cat!("Corrupted ", trailer.at(0), " trailer");
+                }
+                break;
             }
-            break;
         }
         if tag_table_ptr.get(tag.to_bytes()).truthy() {
             last_tag = tag.clone(); // keep track of last known tag
@@ -1530,14 +1547,32 @@ fn write_quick_time_v(it: &mut Interp, et: &Value, dir_info: &Value, tag_table_p
                 break;
             }
         } else if pl::num_eq(&size, &n(-8)) {
+            let mut keep_going = false;
             if data_pt.truthy() {
                 if pl::str_eq(&dir_info.get("DirName"), "CanonCNTH") {
                     break; // (this is normal for Canon CNTH atom)
                 }
                 let pos = pl::sub(&raf_tell(it, &raf)?, &n(4));
-                raf_seek(it, &raf, n(0), 2)?;
-                let str_ = cat!(dir_info.get("DirName"), " with ", pl::sub(&raf_tell(it, &raf)?, &pos), " bytes");
-                m(it, et, "Error", vec![cat!("Terminator found in ", str_, " remaining"), n(1)])?;
+                // (this hack is for the Insta360 X6 which writes Movie-Meta as a fullbox)
+                size = pl::sub(&get32u(it, &pl::sref(tag.clone()), n(0))?, &n(8));
+                pl::at(1123);
+                if pl::num_eq(&pos, &n(4)) && pl::ge(&size, &n(0)) && pl::le(&pl::add(&size, &n(12)), &len_of(&pl::sderef(&data_pt)?)) &&
+                    pl::num_eq(&raf_read(it, &raf, &mut buff, n(4))?, &n(4)) && re(r"^[a-zA-Z]{4}$", "").is_match(&buff)
+                {
+                    // re-make header without erroneous version/flags word ($tag is the size word)
+                    hdr = pl::concat(&tag, &buff);
+                    tag = buff.clone();
+                    if et.path(&["OPTIONS", "IgnoreMinorErrors"]).truthy() {
+                        warn(it, et, cat!("Fixed ", dir_info.get("Parent"), "-", dir_info.get("DirName"), " box format"))?;
+                    } else {
+                        m(it, et, "Error", vec![cat!(dir_info.get("Parent"), "-", dir_info.get("DirName"), " appears to be a fullbox, not a simple box"), n(1)])?;
+                    }
+                    keep_going = true;
+                } else {
+                    raf_seek(it, &raf, n(0), 2)?;
+                    let str_ = cat!(dir_info.get("DirName"), " with ", pl::sub(&raf_tell(it, &raf)?, &pos), " bytes");
+                    m(it, et, "Error", vec![cat!("Terminator found in ", str_, " remaining"), n(1)])?;
+                }
             } else {
                 // size of zero is only valid for top-level atom, and
                 // indicates the atom extends to the end of file
@@ -1545,10 +1580,16 @@ fn write_quick_time_v(it: &mut Interp, et: &Value, dir_info: &Value, tag_table_p
                 let t = raf_tell(it, &raf)?;
                 mdat.push(arr(vec![t, n(0), hdr.clone()]));
             }
-            break;
+            if !keep_going {
+                break;
+            }
         } else if pl::lt(&size, &n(0)) {
             err_str = s("Invalid atom size");
             break;
+        } else if pl::num_eq(&size, &n(0)) && pl::str_eq(&tag, "ilst") {
+            // (hack to ignore empty 'ilst' written by Insta360 X6)
+            vprint(it, et, 0, s("  Ignoring empty ItemList"))?;
+            continue 'atoms;
         }
 
         // keep track of 'mdat' atom locations for writing later
@@ -2664,7 +2705,9 @@ fn write_quick_time_v(it: &mut Interp, et: &Value, dir_info: &Value, tag_table_p
             error(it, et, s("Media data referenced but not found"))?;
             return Ok(rtn_val);
         }
-        m(it, et, "Warn", vec![s("No media data"), n(1)])?;
+        if !et.get("FileType").eq_str("MIF3") {
+            m(it, et, "Warn", vec![s("No media data"), n(1)])?;
+        }
     }
 
     // edit mdat blocks as required
@@ -3102,10 +3145,20 @@ pub fn write_mov(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         && pl::num_eq(&raf_read(it, &raf, &mut buff, pl::sub(&size, &n(8)))?, &pl::sub(&size, &n(8)))
         && !re(r"^(....)+(qt  )", "s").is_match(&buff)
     {
+        // (these FileType's may differ when reading, but we need only
+        //  differentiate the different structural types here for purposes
+        //  of deciding where the metadata is written)
         if re(r"^crx ", "").is_match(&buff) {
             ftype = "CR3";
         } else if re(r"^(heic|mif1|msf1|heix|hevc|hevx|avif)", "").is_match(&buff) {
             ftype = "HEIC";
+        } else if let Some(c) = re(r"^(mif3|msf3)", "").m(&buff) {
+            if cap(&c, 1).eq_str("msf3") {
+                // need documentation for this format
+                m(it, &et, "Error", vec![s("Can't currently write msf3 files")])?;
+                return ret(n(1));
+            }
+            ftype = "MIF3";
         } else {
             ftype = "MP4";
         }
@@ -3114,8 +3167,8 @@ pub fn write_mov(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     }
     m(it, &et, "SetFileType", vec![s(ftype)])?; // need to set "FileType" tag for a Condition
     let dir_map = lex_h(it, "dirMap").get(ftype);
-    if ftype == "HEIC" {
-        // EXIF is preferred in HEIC files
+    if ftype == "HEIC" || ftype == "MIF3" {
+        // EXIF is preferred in HEIC files (also prefer in MIF3 for now)
         m(it, &et, "InitWriteDirs", vec![dir_map.clone(), s("EXIF"), s("QuickTime")])?;
     } else {
         m(it, &et, "InitWriteDirs", vec![dir_map.clone(), s("XMP"), s("QuickTime")])?;

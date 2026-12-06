@@ -1306,7 +1306,8 @@ fn add_tag_to_table_impl(it: &mut Interp, tag_table_ptr: &Value, tag_id: &Value,
 /// Returns: tag key or undef if tag not found
 /// Notes: if value is not defined, it is extracted from DataPt using TagInfo
 ///        Format and Count if provided
-/// - set MakeTagInfo to add tag info for unknown tags with name made from tag ID
+/// - set MakeTagInfo to 1 to add tag info for new tags with name made from tag ID,
+///   or 2 to add only if Unknown option is set
 pub fn handle_tag(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let args_all = a.clone();
     let (self_, tag_table_ptr, tag) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
@@ -1345,20 +1346,24 @@ pub fn handle_tag(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     }
     if tag_info.truthy() {
         subdir = tag_info.get("SubDirectory");
-    } else if pget("MakeTagInfo").truthy() {
-        if verbose.truthy() {
+    } else if pget("MakeTagInfo").truthy() && (pl::str_eq(&pget("MakeTagInfo"), "1") || verbose.truthy() || self_.path(&["OPTIONS", "Unknown"]).truthy()) {
+        if verbose.truthy() && pl::str_eq(&pget("MakeTagInfo"), "1") {
             let indent = self_.get("INDENT");
             vprint(it, &self_, &n(0), vec![indent, cat(&[&pl::s("[adding "), &tag, &pl::s("]\n")])])?;
         }
         let mut name = tag.clone();
         re("([A-Z]) ([A-Z][ A-Z])", "").subst(&mut name, true, |c| [&cap(c, 1).to_bytes()[..], b"_", &cap(c, 2).to_bytes()[..]].concat()); // underline between acronyms
         re("([^A-Za-z])([a-z])", "").subst(&mut name, true, |c| [&cap(c, 1).to_bytes()[..], &ucfirst(&cap(c, 2)).to_bytes()[..]].concat()); // capitalize words
+        re("([a-z])_([A-Z])", "").subst(&mut name, true, |c| [&cap(c, 1).to_bytes()[..], &cap(c, 2).to_bytes()[..]].concat()); // remove unnecessary underlines
         name = clean_name(&name); // remove illegal characters
         if name.to_bytes().len() < 2 || re("^[-0-9]", "").is_match(&name) {
             name = cat(&[&pl::s("Tag"), &name]);
         }
         tag_info = Value::new_hash();
         tag_info.set("Name", ucfirst(&name));
+        if !pl::str_eq(&pget("MakeTagInfo"), "1") {
+            tag_info.set("Unknown", n(1));
+        }
         add_tag_to_table_impl(it, &tag_table_ptr, &tag, tag_info.clone(), &Value::Undef)?;
     } else {
         if !verbose.truthy() {
@@ -1388,8 +1393,7 @@ pub fn handle_tag(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
             } else if !tag_info.get("ByteOrder").truthy() {
                 pl::call(it, "Image::ExifTool::ReadValue", vec![data_pt.clone(), start.clone(), format.clone(), tag_info.get("Count"), size.clone(), rat_ref])?
             } else {
-                let old_order = pl::call(it, "Image::ExifTool::GetByteOrder", vec![])?;
-                pl::call(it, "Image::ExifTool::SetByteOrder", vec![tag_info.get("ByteOrder")])?;
+                let old_order = pl::call(it, "Image::ExifTool::SetByteOrder", vec![tag_info.get("ByteOrder")])?;
                 let v = pl::call(it, "Image::ExifTool::ReadValue", vec![data_pt.clone(), start.clone(), format.clone(), tag_info.get("Count"), size.clone(), rat_ref])?;
                 pl::call(it, "Image::ExifTool::SetByteOrder", vec![old_order])?;
                 v
@@ -4510,9 +4514,11 @@ fn process_jpeg_impl(it: &mut Interp, a: Vec<Value>) -> ER<Value> {
                     method(it, "Warn", vec![pl::s("Invalid JUMBF segment")])?;
                 } else if !chunks.at(seq_.to_i64()).is_undef() && pl::length(&chunks.at(seq_.to_i64())).truthy() {
                     method(it, "Warn", vec![pl::s("Duplicate JUMBF sequence number")])?;
+                } else if pl::gt(&seq_, &n(10000)) {
+                    method(it, "Warn", vec![pl::s("Invalid JUMBF sequence number")])?;
                 } else {
                     if !seq_.truthy() {
-                        method(it, "Warn", vec![pl::s("Incorrect JUMBF sequence numbering (should start from 0, not 1)")])?;
+                        method(it, "Warn", vec![pl::s("Incorrect JUMBF sequence numbering (should start from 1, not 0)")])?;
                     }
                     // add to list of JUMBF chunks
                     let c = substr(it, &seg_data_pt.deref(), &pl::add(&n(8), &hdr_len), None)?;
