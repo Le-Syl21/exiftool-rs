@@ -816,7 +816,7 @@ pub fn convert_rational(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Valu
 /// ConvertRational on a variable (`$_[0]` is the caller's).
 pub(crate) fn convert_rational_v(v: &mut Value) -> ER<bool> {
     let val = v.clone();
-    let Some(c) = m(&rx(r"^(-?\d+)/(-?\d+)$", ""), &val) else { return Ok(false) };
+    let Some(c) = m(&rx(r"^\+?(-?\d+)/(-?\d+)$", ""), &val) else { return Ok(false) };
     let (c1, c2) = (cap(&c, 1), cap(&c, 2));
     if !pl::num_eq(&c2, &n(0)) {
         *v = pl::div(&c1, &c2)?; // calculate quotient

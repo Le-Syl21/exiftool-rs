@@ -432,7 +432,7 @@ pub fn warn(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 pub fn error(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (slf, mut str, ignorable) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
     if slf.get("DemoteErrors").truthy() {
-        if warn(it, vec![slf.clone(), str], Want::Scalar)?.pop().unwrap_or_default().truthy() {
+        if warn(it, vec![slf.clone(), pl::concat(&pl::s("[error] "), &str)], Want::Scalar)?.pop().unwrap_or_default().truthy() {
             let d = slf.get("DemoteErrors");
             slf.set("DemoteErrors", pl::add(&d, &n(1)));
         }

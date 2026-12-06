@@ -1919,6 +1919,7 @@ fn write_quick_time_v(it: &mut Interp, et: &Value, dir_info: &Value, tag_table_p
                     // just copy existing subdirectory if a non-quicktime error occurred
                     if pl::gt(&et.get("DemoteErrors"), &n(1)) {
                         et.set("CHANGED", old_changed.clone());
+                        new_data = Value::Undef;
                     }
                     et.delete("DemoteErrors");
                 }

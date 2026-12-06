@@ -756,7 +756,7 @@ fn process_text_impl(it: &mut Interp, et: &Value, mut data_pt: Value, tag_tbl: &
             // 0030: 58 ff ea ff dc 07 50 ff 30 ff e0 ff 72 ff d8 ff [X.....P.0...r...]
             // 0040: f5 07 51 ff 16 ff dc ff 6a ff ca ff 33 08 45 ff [..Q.....j...3.E.]
             if let Some(c) = mt(r"^\0{4}(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\0\0.{2}", "s", &data) {
-                tags.set("DateTimeStamp", cat(&[&cap(&c, 1), &s(":"), &cap(&c, 2), &s(":"), &cap(&c, 2), &s(" "), &cap(&c, 4), &s(":"), &cap(&c, 5), &s(":"), &cap(&c, 6)]));
+                tags.set("DateTimeStamp", cat(&[&cap(&c, 1), &s(":"), &cap(&c, 2), &s(":"), &cap(&c, 3), &s(" "), &cap(&c, 4), &s(":"), &cap(&c, 5), &s(":"), &cap(&c, 6)]));
                 let mut num = pl::unpack1("x20v", &data)?; // number of accelerometer readings
                 if num.truthy() && pl::lt(&pl::add(&pl::mul(&num, &n(12)), &n(22)), &n(len_of(&data))) {
                     num = pl::mul(&num, &n(6));

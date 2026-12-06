@@ -1221,7 +1221,7 @@ pub fn rationalize(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     if pl::str_eq(&val, "undef") {
         return Ok(vec![n(0), n(0)]);
     }
-    if let Some(m) = re(r"^([-+]?\d+)/(\d+)$", "").m(&val) {
+    if let Some(m) = re(r"^\+?(-?\d+)/(\d+)$", "").m(&val) {
         return Ok(vec![cap(&m, 1), cap(&m, 2)]); // accept fractional values
     }
     // Note: Just testing "if $val" doesn't work because '0.0' is true!  (ugghh!)
@@ -4194,12 +4194,12 @@ pub fn write_binary_data(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Val
                     Want::Scalar,
                 );
                 start = v;
-                if pl::lt(&start, &dir_start) || pl::gt(&start, &data_len) {
+                if pl::lt(&start, &dir_start) || pl::gt(&start, &dir_len) {
                     continue;
                 }
                 len = subdir.get("DirLen");
-                if !(len.truthy() && pl::le(&len, &pl::sub(&data_len, &start))) {
-                    len = pl::sub(&data_len, &start);
+                if !(len.truthy() && pl::le(&len, &pl::sub(&dir_len, &start))) {
+                    len = pl::sub(&dir_len, &start);
                 }
             }
             let subdir_info = hash_from(&[s("DataPt"), data_pt.clone(), s("DirStart"), start.clone(), s("DirLen"), len.clone(), s("TagInfo"), tag_info.clone()]);

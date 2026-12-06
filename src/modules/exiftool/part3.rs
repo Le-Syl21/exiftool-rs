@@ -3226,7 +3226,7 @@ fn process_jpeg_impl(it: &mut Interp, a: Vec<Value>) -> ER<Value> {
             let (r, b) = raf_readline(it, &raf, g(&buff))?;
             s_(&buff, b);
             if !r.truthy() {
-                if !(optional_tag_table.truthy() || xiaomi_mess) {
+                if !(!marker.is_undef() && (optional_tag_table.truthy() || xiaomi_mess)) {
                     break 'marker;
                 }
                 next_marker = n(-1);
