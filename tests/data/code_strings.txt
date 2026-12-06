@@ -73,6 +73,11 @@ Condition 156
                 $$valPt =~ /^(PENTAX |SAMSUNG)\0/ and
                 $$self{Model} =~ /\b(K(-[57mrx]|(10|20|100|110|200)D|2000)|GX(10|20))\b/
             
+Condition 125
+
+                $$valPt =~ /^.{32}[a-zA-Z ]{4}..[\0-\x08]\0/s and
+                require Image::ExifTool::RIFF
+            
 Condition 112
 
                 $$valPt =~ /^SANYO DIGITAL CAMERA\0/ and
@@ -257,9 +262,9 @@ Condition 111
             $$valPt =~ /^\x01\xf1([\x02\x03]\x00)?/ and
             ($1 or $$self{Make} eq "RECONYX")
         
-Condition 128
+Condition 132
 
-            $$valPt =~ /^\x15\0/ and substr($$valPt, 0x57, 1) eq "\0" and
+            $$valPt =~ /^\x15[\0\1]/ and substr($$valPt, 0x57, 1) eq "\0" and
             substr($$valPt, 0x78, 1) eq "\0"
         
 Condition 148
@@ -733,14 +738,6 @@ Condition 38
 $$self{LensID} and $$self{LensID} != 0
 Condition 72
 $$self{LensID} and $$self{LensID} != 0 and $$self{FocusMode} ne "Manual"
-Condition 66
-$$self{LensInfoSerial} and $$self{Model} !~ /\b(R6 Mark III|C50)$/
-Condition 129
-$$self{LensInfoSerial} and $$self{Model} !~ /\b(R6 Mark III|C50)$/ and ($$self{RFLensType} || 0) !~ /^(318|323|324|329|330|331)$/
-Condition 85
-$$self{LensInfoSerial} and ($$self{RFLensType} || 0) !~ /^(318|323|324|329|330|331)$/
-Condition 85
-$$self{LensInfoSerial} and ($$self{RFLensType} || 0) =~ /^(318|323|324|329|330|331)$/
 Condition 22
 $$self{LensMount} != 0
 Condition 22
@@ -779,6 +776,8 @@ Condition 22
 $$self{Locations} >= 8
 Condition 22
 $$self{Locations} >= 9
+Condition 68
+$$self{MajorBrand} !~ /^(mif3|msf3)$/ or $$valPt !~ /^[a-z0-9]{4}$/i
 Condition 29
 $$self{MakerNoteSigmaVer} < 3
 Condition 30
@@ -1185,16 +1184,22 @@ Condition 35
 $$self{Model} =~ /\bEOS (R1|R5m2)$/
 Condition 39
 $$self{Model} =~ /\bEOS (R6m2|R8|R50)$/
+Condition 53
+$$self{Model} =~ /\bEOS R(6 Mark III|6 V|8 Mark II)$/
+Condition 79
+$$self{Model} =~ /\bEOS R(7|10)$/ and $count == 4608 and $$valPt =~ /^\xbb\xcc/
 Condition 42
 $$self{Model} =~ /\bEOS R(P|\d+)?(m\d)?\b/
 Condition 78
 $$self{Model} =~ /\bEOS R(\d|P\b|a\b|\b)/ and ($$self{LensType} || 0) == 61182
+Condition 76
+$$self{Model} =~ /\bEOS R100$/ and $count == 4608 and $$valPt =~ /^\xbb\xbb/
+Condition 74
+$$self{Model} =~ /\bEOS R3$/ and $count == 4608 and $$valPt =~ /^\xbb\xcc/
 Condition 31
 $$self{Model} =~ /\bEOS R50 V$/
 Condition 30
 $$self{Model} =~ /\bEOS R5m2$/
-Condition 41
-$$self{Model} =~ /\bEOS R6 (Mark III|V)$/
 Condition 28
 $$self{Model} =~ /\bEOS RP$/
 Condition 31
@@ -2095,6 +2100,8 @@ Condition 78
 $$valPt =~ /^[\x01\x02\x10\x20]/ and $$valPt !~ /^(\0\0\0\0|\x02\x50\x7c\x04)/
 Condition 40
 $$valPt =~ /^[\x01\x08\x1b].[\x08\x1b]/s
+Condition 24
+$$valPt =~ /^[\x05\x0d]/
 Condition 42
 $$valPt =~ /^[\x09\x0d\x0a\x20-\x7e]+\0*$/
 Condition 28
@@ -2122,7 +2129,7 @@ $$valPt =~ /^\0/
 Condition 62
 $$valPt =~ /^\0/ and $$valPt !~ /^(\0\0\0\0|\x00\x40\xdc\x05)/
 Condition 40
-$$valPt =~ /^\0[\0-\x04]..[a-zA-Z ]{4}/s
+$$valPt =~ /^\0[\0-\x08]..[a-zA-Z ]{4}/s
 Condition 57
 $$valPt =~ /^\0\0..(cprt|sttm|ptnm|ptrh|thum|gps |3gf )/s
 Condition 26
@@ -2147,6 +2154,8 @@ Condition 18
 $$valPt =~ /^\x01/
 Condition 22
 $$valPt =~ /^\x02\x01/
+Condition 18
+$$valPt =~ /^\x07/
 Condition 24
 $$valPt =~ /^\x08\0\0\0/
 Condition 20
@@ -2380,8 +2389,8 @@ Condition 31
 $count == 368 or $count == 5478
 Condition 11
 $count == 4
-Condition 32
-$count == 4528 or $count == 3778
+Condition 50
+$count == 4528 or $count == 3778 or $count == 3447
 Condition 28
 $count == 48 or $count == 64
 Condition 11
@@ -2500,6 +2509,12 @@ Condition 65
 ($$self{CameraInfoCount} = $count) and $$self{Model} =~ /\b1DS?$/
 Condition 32
 ($$self{FlashFired} & 0x01) != 1
+Condition 74
+($$self{LensInfoSerial} or $$self{RFLensType}) and $$self{LensInfoLayout2}
+Condition 115
+($$self{LensInfoSerial} or $$self{RFLensType}) and (not defined $$self{LensModel} or $$self{LensModel} =~ /\bIS\b/)
+Condition 78
+($$self{LensInfoSerial} or $$self{RFLensType}) and not $$self{LensInfoLayout2}
 Condition 112
 ($$self{Model} !~ /^DSC-/) or ($$self{Model} =~ /^DSC-(RX10M4|RX100M6|RX100M7|RX100M5A|HX95|HX99|RX0M2|RX1RM3)/)
 Condition 99
@@ -2532,6 +2547,8 @@ Condition 67
 length $$valPt == 32 and $$valPt !~ /^\0\0\xe0\xff\xff\xff\xef\x41/
 Condition 95
 length $$valPt > 12 and Get32u($valPt,4) == length($$valPt) and $$valPt =~ /^.{8}\xff\xd8\xff/s
+Condition 22
+length($$valPt) == 328
 Condition 74
 length($$valPt) > 0x20 and length($$valPt) == unpack("x6V",$$valPt) + 0x20
 Condition 22
@@ -2578,6 +2595,12 @@ DelCheck 23
 $val = ""; return undef
 DelCheck 48
 Image::ExifTool::MWG::ReconcileIPTCDigest($self)
+Hook 249
+
+            $$self{LensInfoSerial} = substr($$dataPt,$pos,4) ne "\0" x 4;
+            $$self{LensInfoLayout2} = length($$dataPt) >= $pos + 18 &&
+                substr($$dataPt,$pos+7,2) eq "\0\0" && substr($$dataPt,$pos+12,6) ne "\0" x 6;
+        
 Hook 230
 
             $varSize += 18 if $$self{Beef0004Ver} >= 7;
@@ -2625,8 +2648,6 @@ Hook 233
                 delete $$self{Prop2Len};
             }
         
-Hook 60
-$$self{LensInfoSerial} = substr($$dataPt,$pos,4) ne "\0" x 4
 Hook 64
 $$self{MediaHeaderVersion} and $format = "int64u", $varSize += 4
 Hook 64
@@ -3213,6 +3234,21 @@ PrintConv 127
             $_ = sprintf('%.8x',$_) foreach @a;
             return join('', @a);
         
+PrintConv 392
+
+            my @a = split ' ', $val;
+            my $f = shift @a;
+            return 'Off' unless $f;
+            my $mask = 0x10;
+            my @rtn;
+            foreach ('R','G','B') {
+                my $b = shift @a;
+                $b = -$b if $f & $mask;
+                $mask <<= 1;
+                push @rtn, sprintf("$_%+d%%", $b);
+            }
+            return \@rtn;
+        
 PrintConv 115
 
             my @a = split ' ', $val;
@@ -3762,6 +3798,8 @@ PrintConv 21
 $val =~ tr/ /x/; $val
 PrintConv 50
 $val =~ tr/012 /RGB/d; join " ", $val =~ /....../g
+PrintConv 27
+$val > 0 ? "$val m" : "inf"
 PrintConv 25
 $val > 0 ? "+$val" : $val
 PrintConv 41
@@ -3806,6 +3844,8 @@ PrintConv 19
 $val ? $val : "Off"
 PrintConv 28
 $val ? $val : "Use BitDepth"
+PrintConv 50
+$val ? ($val >= 65500 ? "inf" : "$val mm") : "n/a"
 PrintConv 49
 $val ? ($val==0xffffffff ? "n/a" : $val) : "Auto"
 PrintConv 62
@@ -4240,6 +4280,8 @@ PrintConv 35
 sprintf("%d.%.2d", split(" ",$val))
 PrintConv 25
 sprintf("%g %%",$val*100)
+PrintConv 18
+sprintf("%x",$val)
 PrintConv 39
 sprintf("%x-%.5d",$val>>16,$val&0xffff)
 PrintConv 36
@@ -4515,6 +4557,8 @@ PrintConvInv 8
 $val - 4
 PrintConvInv 27
 $val =~ /(\d+)/ ? $1 : $val
+PrintConvInv 51
+$val =~ /(\d+)/ ? $1 : ($val =~ /inf/i ? 65526 : 0)
 PrintConvInv 24
 $val =~ /(\d+)/ ? $1 : 0
 PrintConvInv 45
@@ -5269,6 +5313,11 @@ RawConv 154
             $_ = $self->Decode($_, "UTF16") foreach @a;
             return @a > 1 ? \@a : $a[0];
         
+RawConv 93
+
+            my @a = split '', $val;
+            return $a[0] & 0x08 ? undef : $val;
+        
 RawConv 292
 
             my @dim = unpack("x4N*", $val);
@@ -5822,6 +5871,8 @@ $$self{LeicaLEIC} = 1;$$self{Make} = $val
 RawConv 21
 $$self{LensID} = $val
 RawConv 24
+$$self{LensModel} = $val
+RawConv 24
 $$self{LensMount} = $val
 RawConv 67
 $$self{LensMount} = $val; $$self{Model} =~ /^(DSC-)/ ? undef : $val
@@ -5833,6 +5884,8 @@ RawConv 24
 $$self{Locations} = $val
 RawConv 40
 $$self{MXFInfo}{FooterPos} = $val; undef
+RawConv 25
+$$self{MajorBrand} = $val
 RawConv 74
 $$self{Make} = ($Image::ExifTool::H264::convMake{$val} || "Unknown"); $val
 RawConv 41
@@ -6049,6 +6102,8 @@ RawConv 55
 $self->OverrideFileType("WEBM") if $val eq "webm"; $val
 RawConv 61
 $self->OverrideFileType($1) if $val =~ /^Canon(\w{3})/i; $val
+RawConv 75
+$self->OverrideFileType(uc($$self{MajorBrand}),"image/$val",uc($val)); $val
 RawConv 33
 $self->ValidateImage(\$val, $tag)
 RawConv 32
@@ -6095,6 +6150,10 @@ RawConv 60
 $val = substr($val, 0x30); $self->ValidateImage(\$val, $tag)
 RawConv 47
 $val = substr($val, 4); $val =~ s/\0.*//s; $val
+RawConv 25
+$val == -1 ? undef : $val
+RawConv 29
+$val == -32768 ? undef : $val
 RawConv 24
 $val == 0 ? undef : $val
 RawConv 28
@@ -6113,6 +6172,8 @@ RawConv 28
 $val == 65535 ? undef : $val
 RawConv 27
 $val == 65535 ? undef: $val
+RawConv 24
+$val == 8 ? undef : $val
 RawConv 53
 $val =~ / (\d+)/ and $$self{FacesDetected} = $1; $val
 RawConv 61
@@ -6179,8 +6240,8 @@ RawConv 43
 $val eq "SBA" and $$self{HasSBA} = 1; undef
 RawConv 32
 $val eq "\0" x 16 ? undef : $val
-RawConv 31
-$val eq "\0\0\0" ? undef : $val
+RawConv 57
+$val eq "\0\0\0" || $val eq "\xff\xff\xff" ? undef : $val
 RawConv 33
 $val eq "\0\0\0\0" ? undef : $val
 RawConv 13
@@ -6191,6 +6252,8 @@ RawConv 21
 $val<0 ? undef : $val
 RawConv 22
 $val<=0 ? undef : $val
+RawConv 34
+$val=$val>>24; $val ? $val : undef
 RawConv 23
 $val==-1 ? undef : $val
 RawConv 22
@@ -6231,6 +6294,8 @@ RawConv 62
 ($val == -1 and $$self{Model} =~ /DSLR-A100\b/) ? undef : $val
 RawConv 45
 ($val == -1 or $val == -32768) ? undef : $val
+RawConv 65
+($val == 0 or $val == 65535 or $val == 0xffffffff) ? undef : $val
 RawConv 48
 ($val =~ /\d/ and $val !~ /nan/i) ? $val : undef
 RawConv 41
@@ -6299,8 +6364,6 @@ RawConv 62
 Image::ExifTool::FLIR::GetImageType($self, $val, "PaintImage")
 RawConv 67
 Image::ExifTool::FLIR::GetImageType($self, $val, "RawThermalImage")
-RawConv 67
-Image::ExifTool::Jpeg2000::ProcessJXLCodestream($self,\$val); undef
 RawConv 56
 Image::ExifTool::QuickTime::CalcSampleRate($self, \$val)
 RawConv 48
@@ -7438,6 +7501,8 @@ ValueConv 13
 $val / 100000
 ValueConv 14
 $val / 1000000
+ValueConv 11
+$val / 1001
 ValueConv 9
 $val / 12
 ValueConv 10
@@ -7506,6 +7571,8 @@ ValueConv 38
 $val < 10 ? $val + 1 : 10 * ($val - 8)
 ValueConv 37
 $val < 10 ? $val + 1 : 5 * ($val - 7)
+ValueConv 30
+$val < 128 ? $val : $val - 256
 ValueConv 64
 $val < 2 ? $val : ($val < 1000 ? exp(($val/8-9)*log(2))*100 : 0)
 ValueConv 31
@@ -7538,6 +7605,8 @@ ValueConv 41
 $val =~ /^[0-9a-f]+$/i ? hex($val) : $val
 ValueConv 21
 $val =~ s/ *$//; $val
+ValueConv 27
+$val =~ s/ .*//; $val / 100
 ValueConv 33
 $val =~ s/ .*//; ($val - 50) / 10
 ValueConv 38
@@ -8056,8 +8125,18 @@ ValueConv 46
 Image::ExifTool::ASF::GetGUID(substr($val,14))
 ValueConv 45
 Image::ExifTool::ASF::GetGUID(substr($val,2))
+ValueConv 47
+Image::ExifTool::Canon::AFTrackingHistory($val)
+ValueConv 50
+Image::ExifTool::Canon::AFTrackingHistory128($val)
+ValueConv 53
+Image::ExifTool::Canon::AFTrackingHistory128($val, 1)
+ValueConv 53
+Image::ExifTool::Canon::AFTrackingHistory128($val, 2)
 ValueConv 39
 Image::ExifTool::Canon::CameraISO($val)
+ValueConv 41
+Image::ExifTool::Canon::CanonEv($val * 4)
 ValueConv 37
 Image::ExifTool::Canon::CanonEv($val)
 ValueConv 50
@@ -8426,6 +8505,8 @@ ValueConv 73
 sprintf("%d.%d.%d", ($val >> 16) & 0xff, ($val >> 8) & 0xff, $val & 0xff)
 ValueConv 62
 sprintf("%s:%s:%s %s:%s:%s.%s", unpack "H4H2H2H2H2H2H2", $val)
+ValueConv 19
+sprintf("%x", $val)
 ValueConv 40
 sprintf("%x.%x.%x", unpack("nCC", $val))
 ValueConv 15
@@ -8985,6 +9066,8 @@ $val > 0 and $val -= 360; int(-$val * 10 + 0.5)
 ValueConvInv 27
 $val > 65535 ? 65535 : $val
 ValueConvInv 29
+$val >= 0 ? $val : $val + 256
+ValueConvInv 29
 $val >= 0 ? $val : $val + 360
 ValueConvInv 29
 $val ? (360 - $val) * 100 : 0
@@ -9264,6 +9347,8 @@ ValueConvInv 16
 chr($val & 0xff)
 ValueConvInv 18
 exp($val * log(2))
+ValueConvInv 9
+hex($val)
 ValueConvInv 8
 int $val
 ValueConvInv 25
@@ -9326,6 +9411,8 @@ ValueConvInv 33
 int(-log($val)*1600*log(2) + 0.5)
 ValueConvInv 35
 int(8*(log($val)*2/log(2)+1) + 0.5)
+ValueConvInv 55
+int(Image::ExifTool::Canon::CanonEvInv($val) / 4 + 0.5)
 ValueConvInv 26
 int(log($val)*2400) + 0.5)
 ValueConvInv 35
