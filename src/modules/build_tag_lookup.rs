@@ -522,6 +522,12 @@ fn new_body(it: &mut Interp, a: Vec<Value>) -> ER<Vec<Value>> {
                 if tag_info.get("Hook").truthy() && tag_info.get("Unknown").truthy() {
                     pl::warn(it, &format!("Warning: Unknown tag with Hook - {} {}\n", short.to_text(), name.to_text()))?;
                 }
+                if !tag_info.get("Min").is_undef() && !tag_info.get("Max").is_undef() && pl::ge(&tag_info.get("Min"), &tag_info.get("Max")) {
+                    pl::warn(it, &format!("Warning: Min must be less than Max - {} {}\n", short.to_text(), name.to_text()))?; // (MISB tags)
+                }
+                if format.truthy() && pl::str_eq(&format, "IMAPB") && !(!tag_info.get("Min").is_undef() && !tag_info.get("Max").is_undef()) {
+                    pl::warn(it, &format!("IMAPB type must define Min and Max - {} name\n", short.to_text()))?;
+                }
                 // accumulate information for consistency check of BinaryData tables
                 if process_binary_data && table.get("WRITABLE").truthy() {
                     // can't currently write tag if Condition accesses $valPt

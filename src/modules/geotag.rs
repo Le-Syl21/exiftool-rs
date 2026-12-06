@@ -453,6 +453,11 @@ fn load_track_log_body(it: &mut Interp, et: Value, val: Value) -> ER<Value> {
             } else if m(r#""(durationMinutesOffsetFromStartTime|startTime)"\s*:"#, "", &line).is_some() {
                 format = "JSON".into(); // new Google Takeout JSON format (fixes seem to be in order)
                 pl::method(it, &raf, "Seek", vec![n(0), n(0)])?; // rewind to start of file
+                continue;
+            } else if m(r"^\$V02\w*$", "", &line).is_some() {
+                format = "70Mai".into(); // 70Mai .txt file starts with "$V02"
+                has.set("track", n(1));
+                continue;
             } else if line.to_bytes().contains(&0) {
                 break; // (could be an image file)
             } else {
@@ -662,6 +667,17 @@ fn load_track_log_body(it: &mut Interp, et: Value, val: Value) -> ER<Value> {
                 has.set(k, n(1));
             }
             done_fix = true; // save this fix
+        //
+        // 70Mai dashcam text file
+        //
+        } else if format == "70Mai" {
+            let Some(c) = m(r"^(\d{10}(?:\.\d*)?),A,(-?\d+\.\d+),(-?\d+\.\d+),(\d+),(\d+)", "i", &line) else { continue };
+            time = cap(&c, 1);
+            fix.set("lat", cap(&c, 2));
+            fix.set("lon", cap(&c, 3));
+            fix.set("track", pl::div(&cap(&c, 4), &n(100))?);
+            fix.set("speed", pl::mul(&cap(&c, 5), &Value::Num(0.036))); // (convert speed from cm/s to km/h)
+            done_fix = true;
         } else if format == "CSV" {
             chomp(it, &mut line);
             let mut vals = split_csv_v(&line, &csv_delim)?;
