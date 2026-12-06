@@ -1,22 +1,31 @@
 Aperture	4.9
+CameraPosition	C
 CameraType	A
 ColorTemperature	4800
+Contrast	0
 CropArea	0 0 5120 2560
 DateCreated	2016:01:18
 DateTimeOriginal	2016:01:18 21:35:55
+ExposureTime	1/48
 FNumber	4.9
 FileType	R3D
 FileTypeExtension	r3d
 Filter	STANDARD
+FirmwareRevision	180fb
 FirmwareVersion	6.2.34
 FocalLength	24
 FocalLength35efl	24.0 mm
-FocusDistance	-0.001 m
+FocusDistance	inf
+FocusDistanceFar	inf
+FocusDistanceNear	inf
 FrameRate	23.976
 ISO	1280
 ImageHeight	2560
+ImagePipeline	12
 ImageSize	5120x2560
 ImageWidth	5120
+LensMount	9
+LightValue	6.5
 MIMEType	video/x-red-r3d
 Megapixels	13.1
 Model	S-WEAPON
@@ -26,6 +35,7 @@ RGBCurves	0 0 0.25 0.25 0.5 0.5 0.75 0.75 1 1 0 0 0.25 0.25 0.5 0.5 0.75 0.75 1 
 RedcodeVersion	2
 ReelNumber	106
 SerialNumber	130-246-CE5
+ShutterSpeed	1/48
 StartEdgeCode	01:49:54:11
 StartTimecode	21:36:16:18
 StorageFormatDate	2016:01:18
@@ -34,4 +44,5 @@ StorageSerialNumber	15240FC80DE7
 StorageType	RED 512GB V4
 Take	037
 TimeCreated	21:35:55
+Tint	0
 VideoFormat	5K 2:1

@@ -8,8 +8,9 @@ FilePermissions	System	Other
 FileSize	System	Other
 FileType	File	Other
 FileTypeExtension	File	Other
-ImageHeight	File	Image
+ImageHeight	JXL	Image
 ImageSize	Composite	Image
-ImageWidth	File	Image
+ImageWidth	JXL	Image
 MIMEType	File	Other
 Megapixels	Composite	Image
+Orientation	JXL	Image

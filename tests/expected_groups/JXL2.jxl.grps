@@ -11,13 +11,14 @@ FilePermissions	System	Other
 FileSize	System	Other
 FileType	File	Other
 FileTypeExtension	File	Other
-ImageHeight	File	Image
+ImageHeight	JXL	Image
 ImageSize	Composite	Image
-ImageWidth	File	Image
+ImageWidth	JXL	Image
 MIMEType	File	Other
 MajorBrand	Jpeg2000	Video
 Megapixels	Composite	Image
 MinorVersion	Jpeg2000	Video
+Orientation	JXL	Image
 ResolutionUnit	IFD0	Image
 Subject	XMP-dc	Image
 XMPToolkit	XMP-x	Document

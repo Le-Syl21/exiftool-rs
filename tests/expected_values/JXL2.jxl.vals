@@ -10,6 +10,7 @@ MIMEType	image/jxl
 MajorBrand	JPEG XL Image (.JXL)
 Megapixels	0.026
 MinorVersion	0.0.0
+Orientation	Horizontal (normal)
 ResolutionUnit	inches
 Subject	ExifTool test
 XMPToolkit	Image::ExifTool 12.64
