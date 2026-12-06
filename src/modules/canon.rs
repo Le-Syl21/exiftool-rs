@@ -1208,6 +1208,174 @@ pub fn write_canon(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 }
 
 /// Register the subs ported so far; the others still run from the Perl.
+//------------------------------------------------------------------------------
+/// `Get16s(\$rec, $pos)` (in the current byte order).
+fn get16s(it: &mut Interp, rec: &Value, pos: i64) -> ER<Value> {
+    pl::call(it, "Image::ExifTool::Get16s", vec![pl::sref(rec.clone()), n(pos)])
+}
+
+/// `ord(substr($rec, $pos, 1))` within a record.
+fn ord_at(rec: &Value, pos: i64) -> i64 {
+    substr(rec, pos, Some(1)).to_bytes().first().map(|b| *b as i64).unwrap_or(0)
+}
+
+/// `$list[$i] || "Unknown ($i)"`
+fn name_or_unknown(list: &[&str], i: i64) -> Value {
+    match usize::try_from(i).ok().and_then(|i| list.get(i)) {
+        Some(s) => pl::s(s),
+        None => pl::s(&format!("Unknown ({i})")),
+    }
+}
+
+//------------------------------------------------------------------------------
+/// Decode the ring of AF tracking records in the EOS R1, R5 Mark II, R6 Mark III and
+/// R8 Mark II CameraInfo (github507)
+/// Inputs: 0) 2016-byte ring (12 records of 168 bytes)
+/// Returns: reference to a list of strings, one per record with the usual layout
+pub fn af_tracking_history(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
+    let dat = arg(&a, 0);
+    let target = ["n/a", "None", "Head", "Body", "Face", "Eye"];
+    let eye = ["n/a", "Left", "Right", "Unresolved"];
+    let parts = ["Head", "Body", "Face", "Eye", "Both Eyes"];
+    let mut t0: Option<Value> = None;
+    let mut list: Vec<Value> = Vec::new();
+    let old_order = pl::call(it, "Image::ExifTool::SetByteOrder", vec![pl::s("II")])?;
+    let len = dat.to_bytes().len() as i64;
+    let mut i = 0i64;
+    while i + 168 <= len {
+        let rec = substr(&dat, i, Some(168));
+        i += 168;
+        // (same test as for the newest record)
+        if !(re(r"^\x15[\x00\x01]", "").is_match(&rec) && substr(&rec, 0x57, Some(1)).eq_str("\0") &&
+            substr(&rec, 0x78, Some(1)).eq_str("\0"))
+        {
+            continue;
+        }
+        let t = pl::call(it, "Image::ExifTool::Get32s", vec![pl::sref(rec.clone()), n(8)])?;
+        if t0.is_none() {
+            t0 = Some(t.clone());
+        }
+        let tgt = ord_at(&rec, 0x8f) & 0x0f;
+        let mask = (pl::unpack1("v", &substr(&rec, 0x92, Some(2)))?.to_i64() & 0x7c) >> 2;
+        let p: Vec<Value> = (0..=4).filter(|k| mask & (1 << k) != 0).map(|k| pl::s(parts[k as usize])).collect();
+        let area = pl::unpack("v4", &substr(&rec, 0x94, Some(8)))?;
+        let eye_used = eye[(ord_at(&rec, 0x9d) & 0x03) as usize];
+        // (not fully decoded) signed centre relative to the image centre, in the
+        // same units as the area.  It follows the centre of the area one to one
+        // when the area moves (slope 0.9 to 1.05, correlation 0.75 to 0.97) with
+        // a scatter of 100 to 140 px that does not depend on the stabilizer (it
+        // does not move when the stabilizer shifts the image by 300 px), so it
+        // looks like the unsmoothed centre of which the area is the smoothed
+        // version; when the area hardly moves the fitted slope is much lower
+        let pt = [get16s(it, &rec, 0x70)?, get16s(it, &rec, 0x72)?];
+        // (not fully decoded) distance step in mm and the lens position, see
+        // AFFocusDistance and AFFocusPosition
+        let mut dist = pl::unpack1("v", &substr(&rec, 0x58, Some(2)))?;
+        let pos = get16s(it, &rec, 0x0e)?;
+        // (not fully decoded) three signed focus error samples that move with
+        // the focus position (correlation 0.6 to 0.9 within a burst, about 10
+        // times its scale); the position looks like their smoothed sum
+        let fe = [get16s(it, &rec, 0x60)?, get16s(it, &rec, 0x62)?, get16s(it, &rec, 0x68)?];
+        // (not fully decoded) two millisecond counters (65535 = saturated).  The
+        // first runs on the clock of the time stamp, apparently from the start of
+        // AF; the second steps once per frame, apparently from the shutter release
+        // (it keeps its last value until the first frame of the next burst)
+        let tm = pl::unpack("v2", &Value::bytes([substr(&rec, 0x6e, Some(2)).to_bytes(), substr(&rec, 0x6c, Some(2)).to_bytes()].concat()))?;
+        dist = if dist.truthy() {
+            if pl::ge(&dist, &n(65500)) { pl::s("inf") } else { pl::s(&format!("{} mm", dist.to_text())) }
+        } else {
+            pl::s("n/a")
+        };
+        let at = |v: &[Value], k: usize| v.get(k).cloned().unwrap_or_default();
+        let args = vec![
+            pl::div(&pl::sub(&t, t0.as_ref().unwrap()), &n(1000))?,
+            name_or_unknown(&target, tgt),
+            at(&area, 2), at(&area, 3), at(&area, 0), at(&area, 1),
+            if eye_used == "n/a" { pl::s("") } else { pl::s(&format!("; {eye_used} eye")) },
+            if !p.is_empty() { join("+", &p) } else { pl::s("none") },
+            pt[0].clone(), pt[1].clone(), dist, pos, fe[0].clone(), fe[1].clone(), fe[2].clone(), at(&tm, 0), at(&tm, 1),
+        ];
+        list.push(pl::sprintf("%+.1f ms: %s %dx%d at (%d %d)%s; parts %s; raw centre %+d %+d; focus %s %+d; samples %+d %+d %+d; timers %d %d ms", &args));
+    }
+    pl::call(it, "Image::ExifTool::SetByteOrder", vec![old_order])?;
+    if !list.is_empty() { ret(Value::new_array(list)) } else { pl::ret_undef() }
+}
+
+//------------------------------------------------------------------------------
+/// Decode the ring of AF tracking records of the bodies with 128-byte records
+/// Inputs: 0) 2048-byte ring (16 records of 128 bytes), 1) layout (0=R3,1=R5/6,2=R10)
+/// Returns: reference to a list of strings, one per record
+pub fn af_tracking_history128(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
+    let dat = arg(&a, 0);
+    let mut lay = arg(&a, 1);
+    if !lay.truthy() {
+        lay = n(0);
+    }
+    let target = ["n/a", "None", "Head", "Body", "Face", "Eye"];
+    // layouts: 0 = EOS R3 (128-byte records with a fixed first byte), 1 = EOS R5 and
+    // R6 (128 bytes, no fixed first byte), 2 = EOS R10 (64 bytes, no tracked area)
+    let size: i64 = if pl::num_eq(&lay, &n(2)) { 64 } else { 128 };
+    let (mut t0, mut t_prev): (Option<Value>, Option<Value>) = (None, None);
+    let mut list: Vec<Value> = Vec::new();
+    let old_order = pl::call(it, "Image::ExifTool::SetByteOrder", vec![pl::s("II")])?;
+    let len = dat.to_bytes().len() as i64;
+    let mut i = 0i64;
+    while i + size <= len {
+        let rec = substr(&dat, i, Some(size));
+        i += size;
+        if pl::num_eq(&lay, &n(0)) && !re(r"^[\x05\x0d]", "").is_match(&rec) {
+            break;
+        }
+        let t = pl::unpack1("V", &substr(&rec, if pl::num_eq(&lay, &n(1)) { 0x0c } else { 8 }, Some(4)))?;
+        // (the ring is newest first, so the time must not increase)
+        if let Some(tp) = &t_prev {
+            if pl::gt(&t, tp) || pl::gt(&pl::sub(tp, &t), &f(1e6)) {
+                break;
+            }
+        }
+        if pl::num_eq(&lay, &n(2)) {
+            let pt = [get16s(it, &rec, 0x30)?, get16s(it, &rec, 0x32)?];
+            if pt.iter().any(|x| pl::gt(&pl::abs(x), &n(4000))) {
+                continue;
+            }
+            if t0.is_none() {
+                t0 = Some(t.clone());
+            }
+            t_prev = Some(t.clone());
+            let d = pl::div(&pl::sub(&t, t0.as_ref().unwrap()), &n(1000))?;
+            list.push(pl::sprintf("%+.1f ms: raw centre %+d %+d", &[d, pt[0].clone(), pt[1].clone()]));
+            continue;
+        }
+        // (the area is in pixels of the AF image, the smoothed version of the raw centre)
+        let area = pl::unpack("v4", &substr(&rec, if lay.truthy() { 0x46 } else { 0x4e }, Some(8)))?;
+        // (some records of the R50 and R8 have another layout, with 0xcccc in the
+        // place of the height; skip anything that cannot be an area of the image)
+        if area.iter().any(|x| pl::ge(x, &n(8192))) {
+            continue;
+        }
+        let at = |k: usize| area.get(k).cloned().unwrap_or_default();
+        if !(at(2).truthy() && at(3).truthy()) {
+            continue;
+        }
+        t_prev = Some(t.clone());
+        if t0.is_none() {
+            t0 = Some(t.clone());
+        }
+        let d = pl::div(&pl::sub(&t, t0.as_ref().unwrap()), &n(1000))?;
+        if lay.truthy() {
+            list.push(pl::sprintf("%+.1f ms: %dx%d at (%d %d)", &[d, at(2), at(3), at(0), at(1)]));
+            continue;
+        }
+        // (not fully decoded) the values 0 to 5 are those of the 168-byte records
+        let tgt = ord_at(&rec, 0x42);
+        let pt = [get16s(it, &rec, 0x70)?, get16s(it, &rec, 0x72)?];
+        list.push(pl::sprintf("%+.1f ms: %s %dx%d at (%d %d); raw centre %+d %+d",
+            &[d, name_or_unknown(&target, tgt), at(2), at(3), at(0), at(1), pt[0].clone(), pt[1].clone()]));
+    }
+    pl::call(it, "Image::ExifTool::SetByteOrder", vec![old_order])?;
+    if !list.is_empty() { ret(Value::new_array(list)) } else { pl::ret_undef() }
+}
+
 pub fn register(it: &mut Interp) {
     it.define_native("Image::ExifTool::Canon::FindFirmVer", find_firm_ver);
     it.define_native("Image::ExifTool::Canon::LensWithTC", lens_with_tc);
@@ -1228,4 +1396,6 @@ pub fn register(it: &mut Interp) {
     it.define_native("Image::ExifTool::Canon::ProcessCTMD", process_ctmd);
     it.define_native("Image::ExifTool::Canon::ProcessFilters", process_filters);
     it.define_native("Image::ExifTool::Canon::WriteCanon", write_canon);
+    it.define_native("Image::ExifTool::Canon::AFTrackingHistory", af_tracking_history);
+    it.define_native("Image::ExifTool::Canon::AFTrackingHistory128", af_tracking_history128);
 }
