@@ -128,6 +128,7 @@ const LEXICALS: &[(u8, &str)] = &[
     (b'$', "mt"),
     (b'$', "multiFile"),
     (b'$', "noBinary"),
+    (b'$', "noCopy"),
     (b'$', "outFormat"),
     (b'$', "outOpt"),
     (b'$', "overwriteOrig"),
@@ -407,8 +408,8 @@ pub fn program(it: &mut Interp, _a: Vec<Value>, _want: Want) -> ER<Vec<Value>> {
     // }
     it.add_end_sub("main::Cleanup");
 
-    // my $version = '13.64';
-    set(it, "version", s("13.64"));
+    // my $version = '13.66';
+    set(it, "version", s("13.66"));
 
     // $^W = 1;    # enable global warnings
     it.set_scalar("main::^W", n(1));
@@ -592,6 +593,8 @@ fn init_lexicals(it: &mut Interp) -> ER<()> {
         ("-listitem", 1),
         ("-o", 1),
         ("-out", 1),
+        ("-o-", 1),
+        ("-out-", 1),
         ("-p", 1),
         ("-printformat", 1),
         ("-p-", 1),
@@ -887,6 +890,7 @@ fn command_loop(it: &mut Interp, _scope: &Rc<Scope>) -> ER<()> {
                 "listItem",
                 "multiFile",
                 "noBinary",
+                "noCopy",
                 "outOpt",
                 "plot",
                 "preserveTime",

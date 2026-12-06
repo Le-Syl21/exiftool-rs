@@ -813,7 +813,8 @@ pub fn parse_option(it: &mut Interp) -> ER<bool> {
         set(it, "helped", n(1));
         return Ok(true);
     }
-    if re("^o(ut)?$", "i").is_match(&topic(it)) {
+    if let Some(c) = re("^o(ut)?(-?)$", "i").m(&topic(it)) {
+        set(it, "noCopy", n(if cap(&c, 2).truthy() { 1 } else { 0 }));
         let mut out_opt = shift(it);
         set(it, "outOpt", out_opt.clone());
         if out_opt.is_undef() {

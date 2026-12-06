@@ -220,7 +220,7 @@ pub fn set_image_info(it: &mut Interp, a: Vec<Value>, _want: Want) -> ER<Vec<Val
                         }
                     } else if !set_tags.is_empty() {
                         // add orphaned tags to existing "-tagsFromFile @" for this file only
-                        pl::at(3205);
+                        pl::at(3208);
                         set_tags.extend(pl::aderef(&set_tags_h.get("@"))?);
                         tags_from_src = Value::new_array(set_tags);
                     }
@@ -292,7 +292,7 @@ pub fn set_image_info(it: &mut Interp, a: Vec<Value>, _want: Want) -> ER<Vec<Val
                     if get(it, "verbose").truthy() {
                         print_vout(it, &[cat(&[s("Reading "), dy_file.at(0), s(" from "), fname.clone(), s("\n")])])?;
                     }
-                    pl::at(3257);
+                    pl::at(3260);
                     let mut args = vec![dy_file.at(0), buff.borrow().clone()];
                     args.extend(hash_pairs(&pl::hderef(&opts)?));
                     let r = pl::method_list(it, &et, "SetNewValue", args)?;
@@ -693,6 +693,10 @@ pub fn set_image_info(it: &mut Interp, a: Vec<Value>, _want: Want) -> ER<Vec<Val
         efile(it, &infile, Some(1))?;
         if is_temporary {
             // just erase the temporary file since no changes were made
+            let tmp = get(it, "tmpFile");
+            meth_void(it, &et, "Unlink", vec![tmp])?;
+            inc(it, "countSameWr");
+        } else if get(it, "noCopy").truthy() {
             let tmp = get(it, "tmpFile");
             meth_void(it, &et, "Unlink", vec![tmp])?;
             inc(it, "countSameWr");

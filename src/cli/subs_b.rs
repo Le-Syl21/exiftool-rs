@@ -668,7 +668,7 @@ fn suggested_extension(it: &mut Interp, a: Vec<Value>, _want: Want) -> ER<Vec<Va
         return pl::ret(s("txt"));
     }
     let raw;
-    pl::at(4570);
+    pl::at(4576);
     let val = pl::sderef(&val_pt)?;
     let m = |p: &'static str, f: &'static str| re(p, f).is_match(&val);
     if m(r"^\xff\xd8\xff", "") {
@@ -851,7 +851,7 @@ fn filename_sprintf_body(it: &mut Interp, a: Vec<Value>, _want: Want) -> ER<Vec<
                     search = g[0].unwrap().1;
                 }
                 let idx = if gi.truthy() { gi.to_i64() } else { 0 };
-                pl::at(4685);
+                pl::at(4691);
                 let gv = match &groups {
                     Value::ArrayRef(_) => groups.at(idx),
                     v => {
@@ -1149,7 +1149,7 @@ fn slurp_file(it: &mut Interp, a: Vec<Value>, _want: Want) -> ER<Vec<Value>> {
     builtin(it, "binmode(INFILE)", &[], &[], Want::Scalar)?;
     // (CAREFUL!:  must clear buffer first to reset possible utf8 flag because the data
     //  would be corrupted if it was read into a buffer which had the utf8 flag set!)
-    pl::at(4873);
+    pl::at(4879);
     pl::sderef(&buff_pt)?;
     pl::set_deref(&buff_pt, Value::Undef)?;
     let mut bsize = 1024 * 1024;
@@ -1188,15 +1188,7 @@ fn filter_argfile_line(_it: &mut Interp, a: Vec<Value>, _want: Want) -> ER<Vec<V
             return pl::ret_undef();
         }
         re(r"[\x0d\x0a]+$", "s").subst(&mut arg0, false, |_| Vec::new()); // remove trailing newline
-        // escape double quotes, dollar signs and ampersands if they aren't already
-        // escaped by an odd number of backslashes, and escape a single backslash
-        // if it occurs at the end of the string
-        re(r#"\\(.)|(["\$\@]|\\$)"#, "s").subst(&mut arg0, true, |c| {
-            let two = cap(c, 2);
-            let v = if two.truthy() { two } else { cap(c, 1) };
-            [&b"\\"[..], &b(&v)].concat()
-        });
-        // un-escape characters in C string
+        // un-escape common C escape sequences
         re(r"\\(.)", "s").subst(&mut arg0, true, |c| {
             let one = cap(c, 1);
             let e: Option<&[u8]> = match &b(&one)[..] {
@@ -1206,13 +1198,11 @@ fn filter_argfile_line(_it: &mut Interp, a: Vec<Value>, _want: Want) -> ER<Vec<V
                 b"n" => Some(b"\n"),
                 b"r" => Some(b"\r"),
                 b"t" => Some(b"\t"),
-                b"\"" => Some(b"\""),
-                b"\\" => Some(b"\\"),
                 _ => None,
             };
             match e {
                 Some(e) => e.to_vec(),
-                None => [&b"\\"[..], &b(&one)].concat(),
+                None => b(&one).to_vec(),
             }
         });
     } else {
