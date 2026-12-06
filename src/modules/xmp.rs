@@ -520,13 +520,15 @@ pub(crate) fn unescape_char_v(it: &mut Interp, ch: &Value, conv: &Value, enc: &V
 pub fn fix_utf8(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (str_pt, mut bad) = (arg(&a, 0), arg(&a, 1));
     let mut fixed = Value::Undef;
+    let mut out: Vec<u8> = Vec::new();
+    let mut last = 0usize;
     // (pos($$strPt) = 0 autovivifies an undefined $strPt, but dies on
     // anything else that is not a SCALAR reference)
     if !str_pt.is_undef() {
         pl::at(3027);
         pl::sderef(&str_pt)?;
     }
-    let mut s: Vec<u8> = str_pt.deref().to_bytes().to_vec();
+    let s: Vec<u8> = str_pt.deref().to_bytes().to_vec();
     let mut p = 0usize; // start at beginning of string
     let hi = rx(r"([\x80-\xff])", "");
     while let Some(sp) = m_at(&hi, &s, p) {
@@ -557,13 +559,15 @@ pub fn fix_utf8(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         if bad.is_undef() {
             bad = pl::s("?");
         }
-        let bb = bad.to_bytes();
-        s.splice(pos - 1..pos, bb.iter().copied());
-        p = pos - 1 + bb.len();
+        out.extend_from_slice(&s[last..pos - 1]);
+        out.extend_from_slice(&bad.to_bytes());
+        last = pos;
+        p = pos;
         fixed = n(1);
     }
     if fixed.truthy() {
-        set_deref(&str_pt, Value::bytes(s))?;
+        out.extend_from_slice(&s[last..]);
+        set_deref(&str_pt, Value::bytes(out))?;
     }
     ret(fixed)
 }

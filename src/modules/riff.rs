@@ -344,6 +344,10 @@ pub fn process_chunks(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
         let data = pl::sderef(&data_pt)?;
         let mut tag = pl::substr(&data, start.to_i64(), Some(4));
         let mut len = call(it, "Get32u", vec![data_pt.clone(), pl::add(&start, &n(4))])?;
+        // end processing on null tag (70Mai SkipInfoLE)
+        if pl::num_eq(&len, &n(0)) && tag.eq_str("\0\0\0\0") {
+            break;
+        }
         start = pl::add(&start, &n(8));
         if pl::gt(&pl::add(&start, &len), &end) {
             warn(it, &et, cat(&[&pl::s("Bad "), &tag, &pl::s(" chunk")]))?;

@@ -194,7 +194,7 @@ pub fn write_photoshop(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value
                     }
                 }
             }
-            if tag_info.truthy() {
+            if tag_info.truthy() && tag_info.get("SubDirectory").truthy() {
                 if add_dirs.get(&tid).truthy() {
                     add_dirs.delete(&tid);
                 }

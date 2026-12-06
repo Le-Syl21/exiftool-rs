@@ -817,8 +817,14 @@ pub fn write_iptc(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
                 }
             }
             // set NewIPTCDigest data member unless IPTC is being deleted
-            pl::at(673);
+            pl::at(674);
             if len(&pl::sderef(&data_pt)?).truthy() {
+                // hack: must pad to an even 4 bytes if writing in IFD0 as int32u (augh!!)
+                let l = len(&data_pt.deref()).to_i64();
+                if dir_info.get("Parent").truthy() && dir_info.get("Parent").eq_str("IFD0") && l & 3 != 0 {
+                    let padded = pl::concat(&data_pt.deref(), &Value::bytes(vec![0u8; (4 - (l & 3)) as usize]));
+                    pl::set_deref(&data_pt, padded)?;
+                }
                 let d = pl::call(it, "Digest::MD5::md5", vec![data_pt.deref()])?;
                 et.set("NewIPTCDigest", d);
             }

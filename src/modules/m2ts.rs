@@ -589,43 +589,49 @@ pub fn process_m2ts(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
     let table_id_h = lex_hash(it, "tableID");
     let no_syntax = lex_hash(it, "noSyntax");
 
-    // read enough to guarantee 2 sync bytes
-    if !pl::num_eq(&read(it, &raf, &mut buff, n(383))?, &n(383)) {
+    // read enough to guarantee 4 full packets
+    if !pl::num_eq(&read(it, &raf, &mut buff, n(768))?, &n(768)) {
         return ret(n(0));
     }
-    // test for magic number (sync byte is the only thing we can safely check)
-    let Some(c) = re(r"^(.{0,190}?)\x47(.{187}|.{191})\x47", "s").m(&buff) else { return ret(n(0)) };
-    let mut tc_len = pl::length(&cap(&c, 2)).to_i64() - 187; // (length of timecode = 0 or 4 bytes)
-    let mut start = pl::length(&cap(&c, 1)).to_i64() - tc_len;
-    let mut p_len;
-    let read_size;
-    // we may need to try the validation twice to handle the edge case
-    // where the first byte of a timecode is 0x47 and we were fooled
-    // into thinking there was no timecode
-    'try_: loop {
-        if start < 0 {
-            start += 192; // (if all or part of first timecode was missing)
-        }
-        p_len = 188 + tc_len;
-        let rs = 64 * p_len; // size of our read buffer
-        m(it, &raf, "Seek", vec![n(start), n(0)])?; // rewind to start
-        if !pl::ge(&read(it, &raf, &mut buff, n(rs))?, &n(p_len * 4)) {
-            return ret(n(0)); // require at least 4 packets
-        }
-        // validate the sync byte in the next 3 packets
-        for j in 1..4 {
-            if pl::substr(&buff, tc_len + p_len * j, Some(1)).eq_str("G") {
-                continue; // (0x47)
-            }
-            if tc_len != 0 {
-                return ret(n(0));
-            }
+    // `$buff =~ /^.{$pos}\x47(.{$gap}\x47){3}/s`: a sync byte at $pos and in
+    // the next 3 packets
+    let bytes = buff.to_bytes();
+    let sync4 = |pos: usize, gap: usize| (0..4).all(|k| bytes.get(pos + k * (gap + 1)) == Some(&0x47));
+    // validate the first 4 packet sync bytes
+    let tmp = pl::substr(&buff, 0, Some(192)).to_bytes();
+    let mut start: i64;
+    let tc_len: i64;
+    let mut from = 0usize;
+    loop {
+        let Some(p) = tmp[from..].iter().position(|b| *b == 0x47) else { return ret(n(0)) };
+        start = (from + p) as i64;
+        from += p + 1;
+        if sync4(start as usize, 191) {
             tc_len = 4;
-            start -= 4;
-            continue 'try_;
+            break;
         }
-        read_size = rs;
-        break; // success!
+        if sync4(start as usize, 187) {
+            tc_len = 0;
+            break;
+        }
+    }
+    // handle the case where all 4 of the first timecodes contained 0x47 in the same location
+    // (`$buff =~ /^.{$start}(.{1,4})\x47.{191}\x47.{191}\x47.{191}\x47/s`, greedy)
+    if tc_len == 4 {
+        if let Some(k) = (1..=4usize).rev().find(|k| sync4(start as usize + k, 191)) {
+            start += k as i64;
+        }
+    }
+    drop(bytes);
+    start -= tc_len;
+    if start < 0 {
+        start += 192; // (if all or part of first timecode was missing)
+    }
+    let p_len = 188 + tc_len;
+    let read_size = 64 * p_len; // size of our read buffer
+    m(it, &raf, "Seek", vec![n(start), n(0)])?; // rewind to start
+    if !pl::ge(&read(it, &raf, &mut buff, n(read_size))?, &n(p_len * 4)) {
+        return ret(n(0)); // require at least 4 packets
     }
     // (use M2T instead of M2TS just as an indicator that there is no timecode)
     m(it, &et, "SetFileType", vec![pl::s(if tc_len != 0 { "M2TS" } else { "M2T" })])?;

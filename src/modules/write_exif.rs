@@ -720,6 +720,14 @@ fn validate_image_data_v(it: &mut Interp, et: &Value, v_info: &Value, dir_name: 
         if (vi(0x103).is_undef() || vi(0x103).eq_str("1")) && vi(0x100).truthy() && vi(0x101).truthy() && (vi(0x117).truthy() || vi(0x145).truthy()) {
             let spp = vi(0x115);
             let samples_per_pix = if spp.truthy() { spp } else { n(1) };
+            if pl::gt(&samples_per_pix, &n(1000)) {
+                if err_flag.truthy() {
+                    pl::method(it, et, "Error", vec![pl::s("Invalid SamplesPerPixel")])?;
+                } else {
+                    pl::method(it, et, "Warn", vec![pl::s("Invalid SamplesPerPixel")])?;
+                }
+                return Ok(());
+            }
             let mut bits_per_sample = if vi(0x102).truthy() { pl::split_ws(&vi(0x102)) } else { vec![n(1); samples_per_pix.to_i64().max(0) as usize] };
             let byte_count_info = if vi(0x117).truthy() { vi(0x117) } else { vi(0x145) };
             let byte_counts = byte_count_info.at(1);
@@ -2444,6 +2452,7 @@ fn write_exif_v(it: &mut Interp, et: &Value, dir_info0: &Value, tag_table_ptr: &
                                     sd.set("Offset", offset);
                                     sd.set("Where", pl::s(where_));
                                     sd.set("ImageData", subdir_info.get("ImageData"));
+                                    sd.set("TagID", new_id.clone()); //github465
                                     subdirs.push(sd);
                                     write_count += 1; // count number of subdirs written
                                 }
@@ -2873,6 +2882,29 @@ fn write_exif_v(it: &mut Interp, et: &Value, dir_info0: &Value, tag_table_ptr: &
             //
             // add any subdirectories, adding fixup information
             //
+            // The Sony Imaging Edge applications refuse to open an ARW/ARQ image whose
+            // SubIFD comes before the ExifIFD in the file.  Sub-directories are generated
+            // in tag order, and SubIFD (0x014a) sorts before ExifIFD (0x8769), so every
+            // ExifTool edit inverted Sony's order.  Write the ExifIFD first for Sony RAW
+            // images to avoid this.  Each sub-directory carries its own pointer offset
+            // and fixups, so appending them in a different order is safe. (github465)
+            if subdirs.len() > 1 && et.get("FileType").truthy() && pl::re(r"^(ARW|ARQ|SR2)$", "").is_match(&et.get("FileType")) {
+                let (mut exif_ifd, mut other_ifd): (Vec<Value>, Vec<Value>) = (Vec::new(), Vec::new());
+                for sd in subdirs.drain(..) {
+                    // (don't reorder a directory with image data blocks to transfer)
+                    if sd.get("TagID").truthy() && pl::num_eq(&sd.get("TagID"), &n(0x8769)) && !sd.get("ImageData").is_ref() {
+                        exif_ifd.push(sd);
+                    } else {
+                        other_ifd.push(sd);
+                    }
+                }
+                if !exif_ifd.is_empty() {
+                    exif_ifd.append(&mut other_ifd);
+                    subdirs = exif_ifd;
+                } else {
+                    subdirs = other_ifd;
+                }
+            }
             for subdir in &subdirs {
                 let l = len(&get(&new_data)); // position of subdirectory in data
                 let subdir_fixup = subdir.get("Fixup");
