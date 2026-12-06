@@ -227,17 +227,19 @@ pub fn parse_pid(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     } else if pl::num_eq(&type_, &n(0x81)) || pl::num_eq(&type_, &n(0x87)) || pl::num_eq(&type_, &n(0x91)) {
         // AC-3 audio
         parse_ac3_audio(it, vec![et.clone(), data_pt.clone()], Want::Void)?;
-    } else if pl::num_eq(&type_, &n(0x15)) {
-        // packetized metadata (look for MISB code starting after 5-byte header)
+    } else if pl::num_eq(&type_, &n(0x06)) || pl::num_eq(&type_, &n(0x15)) {
+        // packetized metadata (look for MISB code, possibly starting after 5-byte header)
         pl::at(357);
-        if re(r"^.{5}\x06\x0e\x2b\x34", "s").is_match(&pl::sderef(&data_pt)?) {
+        if let Some(c) = re(r"^(.{5})?\x06\x0e\x2b\x34", "s").m(&pl::sderef(&data_pt)?) {
             let tbl = call(it, "GetTagTable", vec![pl::s("Image::ExifTool::MISB::Main")])?;
-            more = pl::call(it, "Image::ExifTool::MISB::ParseMISB", vec![et.clone(), data_pt.clone(), tbl])?;
+            let start = if cap(&c, 1).truthy() { 5 } else { 0 };
+            more = pl::call(it, "Image::ExifTool::MISB::ParseMISB", vec![et.clone(), data_pt.clone(), tbl, n(start)])?;
             let ee = opts.get("ExtractEmbedded");
             if !ee.truthy() {
                 more = n(0); // extract from only the first packet unless ExtractEmbedded is used
+                m(it, &et, "Warn", vec![pl::s("Use the ExtractEmbedded option to extract all timed metadata"), n(7)])?;
             } else if pl::gt(&ee, &n(2)) {
-                more = n(1); // read past unknown 0x15 packets if ExtractEmbedded > 2
+                more = n(1); // read past unknown packets if ExtractEmbedded > 2
             }
         }
     // still have a lot of questions about how to decode this...
@@ -1001,11 +1003,14 @@ pub fn process_m2ts(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
                         }
                         let desc = pl::substr(&buf2, pos + j, Some(descriptor_length));
                         j += descriptor_length;
+                        // interested in any stream with a 'KLVA' descriptor
+                        if pl::str_eq(&desc, "KLVA") && !hget(&did_pid, elementary_pid).truthy() {
+                            hset(&need_pid, elementary_pid, n(1));
+                        }
                         if verb2 {
                             let mut dstr = desc.clone();
                             escape_desc(&mut dstr);
-                            let fmt = cat(&[&pl::s("    ES Descriptor: Type=0x%.2x \""), &dstr, &pl::s("\"\n")]);
-                            out_print(it, &out, pl::sprintf_v(&fmt, &[n(descriptor_tag)]))?;
+                            out_print(it, &out, pl::sprintf_v(&pl::s("    ES Descriptor: Type=0x%.2x \"%s\"\n"), &[n(descriptor_tag), dstr]))?;
                         }
                         // parse type-specific descriptor information (once)
                         if !hget(&did_pid, pid).truthy() && descriptor_tag == 0x81 {
