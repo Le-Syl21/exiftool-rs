@@ -293,6 +293,8 @@ fn families_for(file_type: &str) -> &'static [Fam] {
         // HEIF goes through the MP4 writer (ilst + XMP); its EXIF is what
         // issue #17 is about, so it is exercised too.
         "HEIC" | "HEIF" | "AVIF" => &[Fam::Exif, Fam::Xmp, Fam::QuickTime],
+        // mif3 SlimHEIF: EXIF and XMP live in the 'mini' box (Mini.pm)
+        "MIF3" => &[Fam::Exif, Fam::Xmp],
         "PSD" => &[Fam::Iptc, Fam::Xmp],
         "PDF" => &[Fam::Pdf],
         "PS" | "EPS" => &[Fam::PostScript],

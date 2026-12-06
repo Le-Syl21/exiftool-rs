@@ -2,6 +2,26 @@
 
 All notable changes to `exiftool-rs` are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- The port follows ExifTool 13.64 (from 13.60): every change of ExifTool 13.61, 13.62,
+  13.63 and 13.64 (docs/port/UPGRADING.md lists the 35 subs ported). New: the mif3
+  low-overhead SlimHEIF format and its 'mini' box, read and written (ICC, EXIF and XMP,
+  compressed or not with the Compress option); Orientation from JPEG XL codestreams; new
+  Canon (AF tracking history), Pentax, Red, DJI, FujiFilm, Nikon, Olympus and 70Mai tags;
+  C2PA deleted from GIF; Insta360 X6 MP4 files read and written; ExifIFD written before
+  SubIFD in Sony ARW/ARQ/SR2 so that Imaging Edge opens them; IPTCDigest right for IPTC in
+  TIFF; FixUTF8 in linear time (large binary values with `-j`); guards against corrupt
+  FLIF, GoPro, QuickTime and TIFF data.
+
+### Fixed
+
+- A package variable referred to by a module loaded before the variable's own module (Mini's
+  Orientation, through Exif's `%orientation`) now sees its contents.
+- Compress::Zlib's `deflate` and `inflate` accept a reference to the data, as perl's do.
+
 ## [1.0.2] - 2026-12-03
 
 ### Fixed
