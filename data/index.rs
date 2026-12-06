@@ -219,6 +219,7 @@ pub static MODULES: &[(&str, &[u8])] = &[
     ("Image::ExifTool::Unknown", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/Unknown.pld"))),
     ("Image::ExifTool::VCard", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/VCard.pld"))),
     ("Image::ExifTool::Validate", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/Validate.pld"))),
+    ("Image::ExifTool::Vivo", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/Vivo.pld"))),
     ("Image::ExifTool::Vorbis", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/Vorbis.pld"))),
     ("Image::ExifTool::WPG", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/WPG.pld"))),
     ("Image::ExifTool::WTV", include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/WTV.pld"))),
