@@ -286,10 +286,28 @@ pub fn load_lexicals_as(it: &mut Interp, module: &str, data: &[u8], file: Option
                     continue;
                 }
                 // A variable referenced earlier in the dump comes back as a
-                // back reference: bind the name to that storage.
+                // back reference: bind the name to that storage. A module
+                // loaded before this one may already hold a reference to the
+                // (empty) variable, as Mini.pm's \%Image::ExifTool::Exif::orientation
+                // when Exif.pm is not loaded yet: in perl both are one hash, so
+                // that storage gets the contents too.
                 match (r.node(it, Some(&existing))?, &existing) {
-                    (Value::HashRef(h), Binding::Hash(e)) if !Rc::ptr_eq(&h, e) => it.set_global(sigil, &name, Binding::Hash(h)),
-                    (Value::ArrayRef(a), Binding::Array(e)) if !Rc::ptr_eq(&a, e) => it.set_global(sigil, &name, Binding::Array(a)),
+                    (Value::HashRef(h), Binding::Hash(e)) if !Rc::ptr_eq(&h, e) => {
+                        if Rc::strong_count(e) > 2 {
+                            let contents = h.borrow().clone();
+                            let blessed = e.borrow().blessed.clone();
+                            *e.borrow_mut() = contents;
+                            e.borrow_mut().blessed = blessed;
+                        }
+                        it.set_global(sigil, &name, Binding::Hash(h))
+                    }
+                    (Value::ArrayRef(a), Binding::Array(e)) if !Rc::ptr_eq(&a, e) => {
+                        if Rc::strong_count(e) > 2 {
+                            let contents = a.borrow().clone();
+                            *e.borrow_mut() = contents;
+                        }
+                        it.set_global(sigil, &name, Binding::Array(a))
+                    }
                     _ => {}
                 }
             }
