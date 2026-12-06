@@ -427,7 +427,7 @@ pub fn process_chunks(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
 pub fn process_sglt(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (et, dir_info, tag_tbl) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
     let data_pt = dir_info.get("DataPt");
-    pl::at(1857);
+    pl::at(1859);
     let data_len = pl::length(&pl::sderef(&data_pt)?).to_i64();
     let ee = opt(it, &et, "ExtractEmbedded")?;
     // example accelerometer record:
@@ -469,7 +469,7 @@ pub fn process_sglt(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
 pub fn process_sllt(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (et, dir_info, tag_tbl) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
     let data_pt = dir_info.get("DataPt");
-    pl::at(1891);
+    pl::at(1893);
     let data_len = pl::length(&pl::sderef(&data_pt)?).to_i64();
     let ee = opt(it, &et, "ExtractEmbedded")?;
     // example GPS record:
@@ -516,7 +516,7 @@ pub fn process_sllt(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
 pub fn process_lucas(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (et, dir_info, tag_tbl) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
     let data_pt = dir_info.get("DataPt");
-    pl::at(1931);
+    pl::at(1933);
     let data_len = pl::length(&pl::sderef(&data_pt)?).to_i64();
 
     if !opt(it, &et, "ExtractEmbedded")?.truthy() {
@@ -664,7 +664,7 @@ pub fn process_riff(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
     let type_;
 
     // verify this is a valid RIFF file
-    pl::at(2039);
+    pl::at(2041);
     if !pl::num_eq(&read(it, &raf, &mut buff, n(12))?, &n(12)) {
         return ret(n(0));
     }

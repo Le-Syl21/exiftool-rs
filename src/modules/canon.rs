@@ -64,7 +64,7 @@ pub fn find_firm_ver(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>>
     let mut val = Value::Undef;
     // (scalar //g from pos($$valPt), never set on the fresh $val of the
     // RawConv that calls this)
-    pl::at(10796);
+    pl::at(11289);
     let data = pl::sderef(&val_pt)?;
     let b = data.to_bytes();
     let rx = crate::perl::regex::compile(br"(\d+\.\d+\.\d+)[ \0]([0-9A-F]{2}([.(][.)a-zA-Z0-9]+)?)", "").expect("pattern");
@@ -196,7 +196,7 @@ pub fn print_lens_id(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>>
         }
         let mut tcs = vec![n(1), f(1.4), n(2), f(2.8)];
         let (mut model_tc, mut model_tc_name) = (Value::Undef, Value::Undef);
-        pl::at(10900);
+        pl::at(11393);
         pl::warn_uninit(it, &lens_model, "$lensModel", "pattern match (m//)")?;
         if let Some(m) = re(r" \+ ((EXTENDER )?RF)?(\d+(\.\d*)?)x\b", "").m(&lens_model) {
             // the EOS R5m2 doesn't scale FocalLength or MaxAperture for some adapted
@@ -240,15 +240,15 @@ pub fn print_lens_id(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>>
                     let mut p = b"^".to_vec();
                     p.extend_from_slice(&cap(&m, 1).to_bytes());
                     // (the pattern is compiled only when the list is not empty)
-                    pl::at(10928);
+                    pl::at(11421);
                     if !maybe.is_empty() && pl::re_dyn(&p, "")?.is_match(maybe.last().unwrap()) {
                         maybe.pop();
                     }
-                    pl::at(10929);
+                    pl::at(11422);
                     if !likely.is_empty() && pl::re_dyn(&p, "")?.is_match(likely.last().unwrap()) {
                         likely.pop();
                     }
-                    pl::at(10930);
+                    pl::at(11423);
                     if !matches.is_empty() && pl::re_dyn(&p, "")?.is_match(matches.last().unwrap()) {
                         matches.pop();
 
@@ -901,7 +901,7 @@ pub fn process_serial_data(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<V
                     et.get_or_new_hash("TAG_EXTRA").get_or_new_hash(key.to_bytes()).set("G6", format.clone());
                 }
                 if opts.get("SaveBin").truthy() {
-                    pl::at(11297);
+                    pl::at(11790);
                     let bin = substr(&pl::sderef(&data_pt)?, pl::add(&pos, &offset).to_i64(), Some(len.to_i64()));
                     et.get_or_new_hash("TAG_EXTRA").get_or_new_hash(key.to_bytes()).set("BinVal", bin);
                 }
@@ -934,7 +934,7 @@ pub fn process_cmt3(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>
         // remove old (unused) trailer
         // (s/// on $$dataPt autovivifies an undefined $dataPt, but a string
         //  or another kind of reference dies)
-        pl::at(11422);
+        pl::at(11915);
         if !data_pt.is_undef() {
             pl::sderef(&data_pt)?;
         }
@@ -961,7 +961,7 @@ pub fn process_exif_info(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Val
     let start = dir_info.get("DirStart");
     let start = if start.truthy() { start } else { n(0) };
     let dir_len = dir_info.get("DirLen");
-    pl::at(11440);
+    pl::at(12042);
     let dir_len = if dir_len.truthy() { dir_len } else { pl::sub(&pl::length(&pl::sderef(&data_pt)?), &start) };
     let dir_end = pl::add(&start, &dir_len);
     // loop through TIFF-format EXIF/MakerNote records
@@ -1010,7 +1010,7 @@ pub fn process_ctmd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
     let (et, dir_info, tag_table_ptr) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
     let data_pt = dir_info.get("DataPt");
     let verbose = pl::method(it, &et, "Options", vec![pl::s("Verbose")])?;
-    pl::at(11470);
+    pl::at(12072);
     let dir_len = pl::length(&pl::sderef(&data_pt)?);
     let mut pos = n(0);
 

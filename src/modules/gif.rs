@@ -123,7 +123,7 @@ pub fn process_gif(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (mut frame_count, mut delay_time) = (n(0), n(0));
 
     // verify this is a valid GIF file
-    pl::at(192);
+    pl::at(193);
     if !read_eq(it, &raf, &mut buff, &n(6))? {
         return ret(n(0));
     }
@@ -168,7 +168,7 @@ pub fn process_gif(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
             set_comment = n(1);
         }
         // change to GIF 89a if adding comment, XMP or ICC_Profile
-        pl::at(219);
+        pl::at(220);
         if !pl::hderef(&add_dirs)?.is_empty() || !new_comment.is_undef() {
 
             buff = pl::s("GIF89a");

@@ -1004,7 +1004,7 @@ fn write_exif_v(it: &mut Interp, et: &Value, dir_info0: &Value, tag_table_ptr: &
     let mut data_pos = or0(dir_info.get("DataPos"));
     let mut dir_start = or0(dir_info.get("DirStart"));
     let dl = dir_info.get("DataLen");
-    pl::at(562);
+    pl::at(570);
     let mut data_len = if dl.truthy() { dl } else { len(&pl::sderef(&data_pt)?) };
     let dl = dir_info.get("DirLen");
     let mut dir_len = if dl.truthy() { dl } else { pl::sub(&data_len, &dir_start) };
@@ -2627,12 +2627,12 @@ fn write_exif_v(it: &mut Interp, et: &Value, dir_info0: &Value, tag_table_ptr: &
                                 // only support int32 pointers (for now)
                                 if !pl::num_eq(&fsz(&new_format), &n(4)) && new_info.get("IsOffset").truthy() {
                                     if is_new > 0 {
-                                        pl::at(1912);
+                                        pl::at(1921);
                                         pl::warn(it, "Internal error (Offset not int32)")?;
                                         return Ok(Value::Undef);
                                     }
                                     if !pl::num_eq(&new_count, &read_count) {
-                                        pl::at(1913);
+                                        pl::at(1922);
                                         pl::warn(it, "Wrong count!")?;
                                         return Ok(Value::Undef);
                                     }
@@ -3312,7 +3312,7 @@ fn write_exif_v(it: &mut Interp, et: &Value, dir_info0: &Value, tag_table_ptr: &
                         // set the size to the available data
                         size = pl::sub(&size, &diff);
                         if !write_value(it, vec![size.clone(), format_str.clone(), n(1), rf(&new_data), byte_count_pos.clone()])?.truthy() {
-                            pl::at(2507);
+                            pl::at(2534);
                             pl::warn(it, "Internal error writing thumbnail size")?;
                         }
                         // get the truncated image

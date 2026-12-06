@@ -188,7 +188,7 @@ pub fn write_canon_custom2(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<V
     }
     let data_pt = dir_info.get("DataPt");
     // edit a copy of the custom function 2 data
-    pl::at(2757);
+    pl::at(2756);
     let buff = substr(it, &pl::sderef(&data_pt)?, &dir_info.get("DirStart"), Some(&dir_info.get("DirLen")))?;
     let buff_ref = pl::sref(buff);
     let d = Value::new_hash();
@@ -256,10 +256,10 @@ pub fn write_canon_custom(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Va
     let ds = dir_info.get("DirStart");
     let dir_start = if ds.truthy() { ds } else { n(0) };
     let dl = dir_info.get("DirLen");
-    pl::at(2823);
+    pl::at(2822);
     let dir_len = if dl.truthy() { dl } else { pl::sub(&pl::length(&pl::sderef(&data_pt)?), &dir_start) };
     let dir_name = dir_info.get("DirName");
-    pl::at(2825);
+    pl::at(2824);
     let new_data = substr(it, &pl::sderef(&data_pt)?, &dir_start, Some(&dir_len))?;
     if !new_data.truthy() {
         return pl::ret_undef();

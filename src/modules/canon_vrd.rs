@@ -483,13 +483,13 @@ pub fn process_dr4(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         dir_len = if dl.truthy() {
             dl
         } else {
-            pl::at(1773);
+            pl::at(1772);
             pl::sub(&pl::length(&pl::sderef(&data_pt)?), &pos)
         };
     } else {
         // load DR4 file into memory
         let buff = cell(Value::Undef);
-        pl::at(1777);
+        pl::at(1776);
         check_invocant(&raf, "Read")?;
         let ok = pl::num_eq(&raf_read_cell(it, &raf, &buff, n(8))?, &n(8)) && re(r"^IIII[\x04|\x05]\0\x04\0", "").is_match(&val(&buff));
         if !ok {
@@ -518,7 +518,7 @@ pub fn process_dr4(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 
     if (et_.get("TAGS_FROM_FILE").truthy() && !et_.path(&["EXCL_TAG_LOOKUP", "canondr4"]).truthy()) || et_.path(&["REQ_TAG_LOOKUP", "canondr4"]).truthy() {
         // extract CanonDR4 block if copying tags, or if requested
-        pl::at(1794);
+        pl::at(1793);
         let blk = substr(it, &pl::sderef(&data_pt)?, &pos, Some(&dir_len))?;
         pl::method(it, &et_, "FoundTag", vec![pl::s("CanonDR4"), blk])?;
     }
@@ -527,7 +527,7 @@ pub fn process_dr4(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     if pl::lt(&dir_len, &n(32)) {
         err = true;
     } else {
-        pl::at(1801);
+        pl::at(1800);
         let bo = substr(it, &pl::sderef(&data_pt)?, &pos, Some(&n(2)))?;
         if !et(it, "SetByteOrder", vec![bo])?.truthy() {
             err = true;
@@ -542,7 +542,7 @@ pub fn process_dr4(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         if outfile.truthy() {
             let hdr = pl::method(it, &et_, "WriteDirectory", vec![hdr_info, hdr_table])?;
             if hdr.truthy() && pl::num_eq(&pl::length(&hdr), &n(32)) {
-                pl::at(1812);
+                pl::at(1811);
                 substr_set(&data_pt, &pos, &n(32), &hdr)?;
             }
         } else {
@@ -611,7 +611,7 @@ pub fn process_dr4(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
                     let save_changed = et_.get("CHANGED");
                     let dat = pl::method(it, &et_, "WriteDirectory", vec![subdir_info, sub_table_ptr])?;
                     if !dat.is_undef() && pl::num_eq(&pl::length(&dat), &len) {
-                        pl::at(1865);
+                        pl::at(1864);
                         substr_set(&data_pt, &off, &len, &dat)?;
                     } else {
                         et_.set("CHANGED", save_changed); // didn't change anything after all
@@ -639,7 +639,7 @@ pub fn process_dr4(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
                             let new_val = pl::method(it, &et_, "GetNewValue", vec![tag_info.clone(), rf(&nv_hash)])?;
                             if pl::method(it, &et_, "IsOverwriting", vec![val(&nv_hash), v.clone()])?.truthy() && !new_val.is_undef() {
                                 let fs = et(it, "FormatSize", vec![format.clone()])?;
-                                pl::at(1884);
+                                pl::at(1883);
                                 let count = pl::int(&pl::div(&len, &fs)?);
                                 let rtn_val = et(it, "WriteValue", vec![new_val.clone(), format.clone(), count, data_pt.clone(), off.clone()])?;
                                 if !rtn_val.is_undef() {
@@ -1091,11 +1091,11 @@ pub fn process_canon_vrd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Val
                     if pl::length(&dat).to_i64() != 0 || !re(r"^(CRW|VRD)$", "").is_match(&et_.get("FILE_TYPE")) {
                         // replace with new block (updating the block length word)
                         let new = pl::concat(&et(it, "Set32u", vec![pl::length(&dat)])?, &dat);
-                        pl::at(2217);
+                        pl::at(2216);
                         substr_set(&data_pt, &pl::sub(&pos, &n(4)), &pl::add(&block_len, &n(4)), &new)?;
                     } else {
                         // remove block totally (CRW/VRD files only)
-                        pl::at(2220);
+                        pl::at(2219);
                         substr_set(&data_pt, &pl::sub(&pos, &n(8)), &pl::add(&block_len, &n(8)), &pl::s(""))?;
                     }
                     // make necessary adjustments if block changes length
@@ -1130,7 +1130,7 @@ pub fn process_canon_vrd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Val
                 let a = et(it, "Set32u", vec![n(0xffff00f6)])?;
                 let b = et(it, "Set32u", vec![pl::length(&dat)])?;
                 let new = pl::concat(&pl::concat(&a, &b), &dat);
-                pl::at(2247);
+                pl::at(2246);
                 substr_set(&data_pt, &n(-0x40), &n(0), &new)?;
                 dir_len = pl::length(&data_pt.deref());
                 // update the new VRD length in the header/footer

@@ -369,7 +369,7 @@ pub fn process_go_pro(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
             // unpack multiple undef/string values as a list
             let a = if format.eq_str("undef") { "a" } else { "A" };
             let t = format!("x{}{}", pos.to_i64(), format!("{a}{}", len.to_text()).repeat(count.to_i64().max(0) as usize));
-            pl::at(867);
+            pl::at(871);
             val = Value::new_array(pl::unpack(&t, &data)?);
         } else {
             val = scalar(part2::read_value(it, vec![data_pt.clone(), pos.clone(), format.clone(), Value::Undef, size.clone()], Want::Scalar))?;

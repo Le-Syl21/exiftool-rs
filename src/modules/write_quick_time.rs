@@ -348,7 +348,7 @@ pub fn handle_iloc(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 
 fn handle_iloc_v(it: &mut Interp, et: &Value, dir_info: &Value, data_pt: &Value, outfile: &Value) -> ER<i64> {
     let off = dir_info.get("ChunkOffset");
-    pl::at(208);
+    pl::at(231);
     let len = len_of(&pl::sderef(data_pt)?);
     if pl::lt(&len, &n(8)) {
         return Ok(0);
@@ -545,7 +545,7 @@ fn format_qt_value_v(it: &mut Interp, et: &Value, val_pt: &Value, tag_info: &Val
     if (format.truthy() && !pl::str_eq(&format, "string")) || (!format.truthy() && writable.truthy() && !pl::str_eq(&writable, "string")) {
         // ($$valPt as a sub argument and an assignment target autovivifies
         // the lexical $valPt; a string dies under strict refs)
-        pl::at(335);
+        pl::at(358);
         if val_pt.is_undef() {
             val_pt = pl::sref(Value::Undef);
         }
@@ -562,7 +562,7 @@ fn format_qt_value_v(it: &mut Interp, et: &Value, val_pt: &Value, tag_info: &Val
             flags = if f.truthy() { f } else { n(0) };
         }
     } else {
-        pl::at(341);
+        pl::at(364);
         v = pl::sderef(&val_pt)?;
         if re(r"^\xff\xd8\xff", "").is_match(&v) {
             flags = n(0x0d); // JPG
@@ -610,7 +610,7 @@ pub fn write_nextbase(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value
         inc_changed(&et);
         return ret(s(""));
     }
-    pl::at(379);
+    pl::at(402);
     ret(pl::sderef(&dir_info.get("DataPt"))?)
 }
 
@@ -626,7 +626,7 @@ pub fn write_keys(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         return ret(n(1)); // allow dummy access to autoload this package
     }
     let data_pt = dir_info.get("DataPt");
-    pl::at(394);
+    pl::at(417);
     let mut dir_len = len_of(&pl::sderef(&data_pt)?);
     let done = Value::new_hash();
     let remap = Value::new_hash();

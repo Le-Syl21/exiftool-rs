@@ -59,7 +59,7 @@ pub fn process_r3d(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>>
     // - blocks begin on even 0x1000 byte boundaries for version 2 files
 
     // validate the file header
-    pl::at(225);
+    pl::at(254);
     check_invocant(it, &raf, "Read")?;
     if !pl::num_eq(&raf_read_cell(it, &raf, &buff, n(8))?, &n(8)) {
         return ret(n(0));

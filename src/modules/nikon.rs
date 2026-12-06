@@ -159,7 +159,7 @@ pub fn print_af_points(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Valu
                 if !ops::bit_and(&d, &n(1 << j)).truthy() {
                     continue;
                 }
-                pl::at(13529);
+                pl::at(13531);
                 if !is_hash {
                     aelem_check(&af_points)?;
                 }
@@ -197,7 +197,7 @@ pub fn print_af_points_inv(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
     let (val, af_points) = (arg(&a, 0), arg(&a, 1));
     let points = re(r"[A-Za-z]\d+", "").all(&val);
     let is_hash = pl::ref_of(&af_points) == "HASH";
-    pl::at(13550);
+    pl::at(13552);
     let num = if is_hash { af_points.keys().len() } else { pl::aderef(&af_points)?.len() };
     let size = num.div_ceil(8);
     let mut dat: Vec<Value> = vec![n(0); size];
@@ -249,7 +249,7 @@ fn get_af_point_grid_rs(it: &mut Interp, val: &Value, ncol: &Value, inv: &Value)
         let o = n(pl::uc(&cap(&m, 1)).to_bytes()[0] as i64 - 65);
         Ok(pl::sub(&pl::add(&pl::mul(&o, ncol), &cap(&m, 2)), &n(1)))
     } else {
-        pl::at(13579);
+        pl::at(13581);
         let row = ops::bit_and(&pl::int(&pl::div(&pl::add(val, &Value::Num(0.5)), ncol)?), &n(0xff));
         let col = pl::add(&pl::sub(val, &pl::mul(ncol, &row)), &n(1));
         let c = chr(it, &pl::add(&n(65), &row))?;
@@ -387,7 +387,7 @@ pub fn print_pc(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     }
     let fmt = if fmt.truthy() { fmt } else { s("%+d") };
     let div = if div.truthy() { div } else { n(1) };
-    pl::at(13669);
+    pl::at(13671);
     ret(pl::sprintf_v(&fmt, &[pl::div(&val, &div)?]))
 }
 
@@ -423,7 +423,7 @@ pub fn lens_id_conv(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
     }
     let key = |i: i64| pl::concat(&pl::concat(&val, &s(".")), &n(i)).to_bytes();
     // multiple lenses with the same LensID are distinguished by decimal values
-    pl::at(13695);
+    pl::at(13697);
     helem_check(&conv)?;
     if conv.get(key(1)).truthy() {
         let (mut vals, mut user): (Vec<Value>, Vec<Value>) = (Vec::new(), Vec::new());
@@ -562,7 +562,7 @@ fn decrypt_rs(it: &mut Interp, data_pt: &Value, mut start: Value, mut len: Value
     if !start.truthy() {
         start = n(0);
     }
-    pl::at(13821);
+    pl::at(13823);
     let data = pl::sderef(data_pt)?;
     let max_len = pl::sub(&pl::length(&data), &start);
     if len.is_undef() || pl::gt(&len, &max_len) {
@@ -953,7 +953,7 @@ pub fn prepare_nikon_offsets(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec
 
 fn prepare_nikon_offsets_rs(it: &mut Interp, et: &Value, data_pt: &Value, tag_table_ptr: &Value, start: &Value, decrypt_mode: &Value) -> ER<Value> {
     let offset = tag_table_ptr.get("VARS").get("NIKON_OFFSETS");
-    pl::at(14073);
+    pl::at(14075);
     let data_len = pl::length(&pl::sderef(data_pt)?);
     if pl::gt(&pl::add(&offset, &n(4)), &data_len) || pl::lt(&offset, start) {
         return Ok(Value::Undef);
@@ -1111,7 +1111,7 @@ pub fn process_nikon_encrypted(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<V
     let tag_info = dir_info.get("TagInfo");
     let dir_start = dir_info.get("DirStart");
     let dl = dir_info.get("DirLen");
-    pl::at(14179);
+    pl::at(14181);
     let data0 = substr_w(it, &pl::sderef(&dir_info.get("DataPt"))?, &dir_start, Some(&dl))?;
     let data = pl::sref(data0); // (\$data)
 

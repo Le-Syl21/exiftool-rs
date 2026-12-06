@@ -636,7 +636,7 @@ pub(crate) fn get_xmp_tag_id_v(it: &mut Interp, props: &Value, struct_props: &Va
     let ignore_et_prop = lex(it, "ignoreEtProp");
     let std_xlat_ns = pkg_hash(it, "Image::ExifTool::XMP::stdXlatNS");
     let main = pkg_hash(it, "Image::ExifTool::XMP::Main");
-    for prop in foreach_items(props, 3102)? {
+    for prop in foreach_items(props, 3103)? {
         // split name into namespace and property name
         // (Note: namespace can be '' for property qualifiers)
         let (ns, mut nm) = match m(&rx(r"(.*?):(.*)", ""), &prop) {
@@ -723,7 +723,7 @@ pub(crate) fn register_namespace_v(it: &mut Interp, table: &Value) -> ER<Value> 
         uri2ns.set(ns_ref.at(1).to_bytes(), ns.clone());
     } else {
         // must be a hash
-        pl::at(3169);
+        pl::at(3170);
         let mut nss = pl::hderef(&ns_ref)?.keys(); // allow multiple namespace definitions
         nss.sort();
         while let Some(k) = nss.pop() {
@@ -1022,7 +1022,7 @@ pub fn scan_for_xmp(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
     pl::method(it, &et, "VPrint", vec![n(0), pl::s("Scanning for XMP\n")])?;
     loop {
         if buff.is_undef() {
-            pl::at(3340);
+            pl::at(3341);
             check_invocant(&raf, "Read")?;
             let mut args = [buff.clone(), n(65536)];
             let r = method_aliased(it, &raf, "Read", &mut args)?;
@@ -1677,10 +1677,10 @@ fn parse_xmp_element_body(it: &mut Interp, et: &Value, tag_table_ptr: &Value, da
     // ($end or $end = length $$dataPt; then pos($$dataPt) = $start, which
     // autovivifies an undefined $dataPt but dies on any other non-reference)
     if !end.truthy() {
-        pl::at(3868);
+        pl::at(3869);
         pl::sderef(data_pt)?;
     } else if !data_pt.is_undef() {
-        pl::at(3876);
+        pl::at(3877);
         pl::sderef(data_pt)?;
     }
     let data = data_pt.deref().to_bytes();

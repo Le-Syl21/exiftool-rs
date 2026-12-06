@@ -53,7 +53,7 @@ pub fn check_iptc(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         if !pl::num_eq(&bytes, &n(1)) && !pl::num_eq(&bytes, &n(2)) && !pl::num_eq(&bytes, &n(4)) {
             return ret(pl::s(&format!("Can't write {}-byte integer", bytes.to_text())));
         }
-        pl::at(111);
+        pl::at(112);
         let mut val = pl::sderef(&val_ptr)?;
         if !pl::call(it, "Image::ExifTool::IsInt", vec![val.clone()])?.truthy() {
             if !pl::call(it, "Image::ExifTool::IsHex", vec![val.clone()])?.truthy() {
@@ -72,7 +72,7 @@ pub fn check_iptc(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         }
     } else if let Some(c) = re(r"^(string|digits|undef)\[?(\d+),?(\d*)\]?$", "").m(&format) {
         let (fmt, minlen, mut maxlen) = (cap(&c, 1), cap(&c, 2), cap(&c, 3));
-        pl::at(121);
+        pl::at(122);
         let mut l = len(&pl::sderef(&val_ptr)?);
         if fmt.eq_str("digits") {
             if !re(r"^\d*$", "").is_match(&val_ptr.deref()) {
@@ -118,7 +118,7 @@ fn format_iptc_v(it: &mut Interp, et: &Value, tag_info: &Value, val_ptr: &Value,
     }
     if let Some(c) = re(r"^int(\d+)", "").m(&format) {
         if read.truthy() {
-            pl::at(161);
+            pl::at(162);
             let l = len(&pl::sderef(val_ptr)?);
             if pl::le(&l, &n(8)) {
                 // limit integer conversion to 8 bytes long
@@ -136,17 +136,17 @@ fn format_iptc_v(it: &mut Interp, et: &Value, tag_info: &Value, val_ptr: &Value,
             let l = pl::int(&pl::div(&if c1.truthy() { c1 } else { n(0) }, &n(8))?);
             if pl::num_eq(&l, &n(1)) {
                 // 1 byte
-                pl::at(173);
+                pl::at(174);
                 let v = crate::modules::write_exif::chr(&band(&pl::sderef(val_ptr)?, 0xff));
                 pl::set_deref(val_ptr, v)?;
             } else if pl::num_eq(&l, &n(2)) {
                 // 2-byte integer
-                pl::at(175);
+                pl::at(176);
                 let v = pl::pack("n", &[pl::sderef(val_ptr)?])?;
                 pl::set_deref(val_ptr, v)?;
             } else {
                 // 4-byte integer
-                pl::at(177);
+                pl::at(178);
                 let v = pl::pack("N", &[pl::sderef(val_ptr)?])?;
                 pl::set_deref(val_ptr, v)?;
             }
@@ -155,16 +155,16 @@ fn format_iptc_v(it: &mut Interp, et: &Value, tag_info: &Value, val_ptr: &Value,
         if pl::num_eq(rec, &n(1)) {
             if tag_info.get("Name").eq_str("CodedCharacterSet") {
                 // ($$valPtr as a sub argument autovivifies: no dereference error)
-                pl::at(183);
+                pl::at(184);
                 let x = pl::call(it, "Image::ExifTool::IPTC::HandleCodedCharset", vec![et.clone(), val_ptr.deref()])?;
                 pl::set_deref(xlat_ptr, x)?;
             }
         } else if {
-            pl::at(185);
+            pl::at(186);
             pl::sderef(xlat_ptr)?.truthy()
         } && pl::lt(rec, &n(7))
             && {
-                pl::at(185);
+                pl::at(186);
                 re(r"[\x80-\xff]", "").is_match(&pl::sderef(val_ptr)?)
             }
         {
@@ -174,7 +174,7 @@ fn format_iptc_v(it: &mut Interp, et: &Value, tag_info: &Value, val_ptr: &Value,
         if !read.truthy() {
             if let Some(c) = re(r"^string\[(\d+),?(\d*)\]$", "").m(&format) {
                 let (minlen, mut maxlen) = (cap(&c, 1), cap(&c, 2));
-                pl::at(191);
+                pl::at(192);
                 let l = len(&pl::sderef(val_ptr)?);
                 if !maxlen.truthy() {
                     maxlen = minlen.clone();
@@ -789,7 +789,7 @@ pub fn write_iptc(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         }
         let mut values = pl::method_list(it, &et, "GetNewValue", vec![nv_hash.clone()])?;
         if nv_hash.get("DelValue").truthy() {
-            pl::at(653);
+            pl::at(654);
             values.extend(pl::aderef(&nv_hash.get("DelValue"))?);
         }
         let new = values.iter().filter(|v| re(r"^new$", "").is_match(v)).count();
@@ -808,10 +808,10 @@ pub fn write_iptc(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
             } else {
                 data_pt = dir_info.get("DataPt");
                 if dir_info.get("DirStart").truthy() || {
-                    pl::at(667);
+                    pl::at(668);
                     !pl::num_eq(&len(&pl::sderef(&data_pt)?), &dir_info.get("DirLen"))
                 } {
-                    pl::at(668);
+                    pl::at(669);
                     let b = substr(it, &pl::sderef(&data_pt)?, &dir_info.get("DirStart"), Some(&dir_info.get("DirLen")))?;
                     data_pt = pl::sref(b);
                 }
