@@ -45,6 +45,7 @@ R|-@
 R|-@ no_such.args t/images/Canon.jpg
 R|-@ t/images/Text3.txt -Model t/images/Canon.jpg
 R|-@ arg_files/xmp2exif.args -@ arg_files/iptcCore.args -s t/images/XMP.jpg
+W|-@ cstr.args images/Canon.jpg
 
 # --- simple options
 R|-a -s -FileName t/images/Canon.jpg

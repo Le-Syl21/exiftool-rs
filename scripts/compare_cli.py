@@ -102,6 +102,13 @@ def cases():
             yield kind, args
 
 
+CSTR_ARGS = (
+    "#[CSTR]-Comment=tab\\there \\\"quoted\\\" $dollar @at \\$esc \\\\back\\x end\\\n"
+    "#[CSTR]-Artist=line1\\nline2\\r\\\\\n"
+    "# a plain comment\n"
+)
+
+
 def prepare(dir):
     """A fresh copy of t/images (as images/) and the fixture directories."""
     shutil.rmtree(dir, ignore_errors=True)
@@ -119,6 +126,9 @@ def prepare(dir):
         f.write(CSV_IN)
     with open(os.path.join(dir, "json_in.json"), "w") as f:
         f.write(JSON_IN)
+    # #[CSTR] lines of an argfile (FilterArgfileLine, github #530)
+    with open(os.path.join(dir, "cstr.args"), "w") as f:
+        f.write(CSTR_ARGS)
     # an answer to a question on the standard input ("< yes.txt")
     with open(os.path.join(dir, "yes.txt"), "w") as f:
         f.write("y\n")
