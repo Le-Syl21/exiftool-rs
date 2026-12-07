@@ -6,15 +6,23 @@ All notable changes to `exiftool-rs` are documented here.
 
 ### Changed
 
-- The port follows ExifTool 13.64 (from 13.60): every change of ExifTool 13.61, 13.62,
-  13.63 and 13.64 (docs/port/UPGRADING.md lists the 35 subs ported). New: the mif3
-  low-overhead SlimHEIF format and its 'mini' box, read and written (ICC, EXIF and XMP,
-  compressed or not with the Compress option); Orientation from JPEG XL codestreams; new
-  Canon (AF tracking history), Pentax, Red, DJI, FujiFilm, Nikon, Olympus and 70Mai tags;
-  C2PA deleted from GIF; Insta360 X6 MP4 files read and written; ExifIFD written before
-  SubIFD in Sony ARW/ARQ/SR2 so that Imaging Edge opens them; IPTCDigest right for IPTC in
-  TIFF; FixUTF8 in linear time (large binary values with `-j`); guards against corrupt
-  FLIF, GoPro, QuickTime and TIFF data.
+- The port follows ExifTool 13.66 (from 13.60): every change of ExifTool 13.61 to 13.66
+  (docs/port/UPGRADING.md lists the subs ported, 35 for 13.61-13.64 and 18 for 13.65-13.66).
+  New: the mif3 low-overhead SlimHEIF format and its 'mini' box, read and written (ICC, EXIF
+  and XMP, compressed or not with the Compress option); Orientation from JPEG XL codestreams;
+  much more MISB metadata in M2TS videos (ST0601.19 UAS Datalink, IMAPB and BER-OID values,
+  Segment and Amend sets as family 1 groups, stream type 6 and 'KLVA' streams); geotagging
+  from 70Mai `.txt` track logs; `-o-` writes the output file only if something changed;
+  warnings from a hard error in an embedded directory start with "[error]"; Photoshop
+  clipping path information; Vivo live photo information in MP4, its UUID box kept last
+  when writing; EmbeddedJXL for full JXL images in DNG; new Canon (AF tracking history),
+  Pentax, Red, DJI, FujiFilm, Nikon, Olympus, Sony and 70Mai tags; C2PA deleted from GIF;
+  Insta360 X6 MP4 files read and written; ExifIFD written before SubIFD in Sony
+  ARW/ARQ/SR2 so that Imaging Edge opens them; IPTCDigest right for IPTC in TIFF; FixUTF8
+  in linear time (large binary values with `-j`); guards against corrupt FLIF, GoPro,
+  QuickTime and TIFF data. Fixed with them: `#[CSTR]` lines of a `-@` argfile no longer
+  escaped twice, an XMP rational with a leading "+", Nextbase timed GPS dates, "substr
+  outside of string" when editing binary data records, Xiaomi HEIC files.
 
 ### Fixed
 

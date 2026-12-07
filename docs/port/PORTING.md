@@ -12,8 +12,8 @@ everywhere, including in tables and in references taken earlier. Perl code
 calls natives and natives call Perl code the same way, so a file can be
 ported one sub at a time and stay correct at every step.
 
-ExifTool's whole test suite runs unchanged on top of this (115 scripts,
-608 tests). It passes today, and it must still pass after every ported sub.
+ExifTool's whole test suite runs unchanged on top of this (116 scripts,
+611 tests). It passes today, and it must still pass after every ported sub.
 
 ## The rules
 
@@ -129,9 +129,9 @@ All commands take the ExifTool checkout explicitly; use
 1. `cargo build --release --example run_t -j8`: no errors, no
    warnings.
 2. **The suite**: `sh scripts/run_suite.sh /home/sylvain/dev/exiftool` must
-   print `115 scripts, 115 pass, 608/608 tests ok`.
+   print `116 scripts, 116 pass, 611/611 tests ok`.
 3. **Every test image**: `sh scripts/compare_images.sh /home/sylvain/dev/exiftool`
-   must print `195 identical, 0 different` (everything extracted, printed
+   must print `197 identical, 0 different` (everything extracted, printed
    and raw, duplicates and unknown tags included, perl against the port).
 4. **Function oracle** for subs that compute values: write cases (one call
    per line, tab-separated, see `scripts/fn_oracle.pl`) covering the

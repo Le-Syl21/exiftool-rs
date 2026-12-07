@@ -1,6 +1,6 @@
 # Moving the port to a new ExifTool release
 
-The port follows one ExifTool release (`EXIFTOOL_VERSION`, today 13.64).
+The port follows one ExifTool release (`EXIFTOOL_VERSION`, today 13.66).
 Most of a release comes with the regenerated dumps: the tables and their
 Perl strings, the anonymous subs of the tables, the module-level data, the
 Lang modules. What does not is the code: every named sub of ExifTool and
@@ -23,7 +23,12 @@ git clone https://github.com/exiftool/exiftool ~/.cache/claude-work/etNEW
 cd ~/.cache/claude-work/etNEW && git log --oneline -3      # "Update to 13.NN"
 git diff --stat OLDSHA NEWSHA                              # the files touched
 rsync -a --exclude=.git ~/.cache/claude-work/etNEW/ target/scratch/etNEW/
+sh scripts/fill_release_files.sh target/scratch/etNEW 13.NN   # files the tag lacks
 ```
+
+The tag can lack a file of the release (13.66 lacked Vivo.pm):
+`fill_release_files.sh` takes what MANIFEST lists and the tree does not
+have from the release's tarball. Dump from and judge against that tree.
 
 `Changes` (the release notes) says what each change is for; read it first.
 
@@ -294,3 +299,70 @@ Judges against 13.64:
   File::StatX) and the port reads natively. 13.61 made FixUTF8 linear,
   so Perl's `-j -n` on the three Hasselblad 3FR files no longer times
   out: the whole corpus runs in one pass.
+
+## 13.64 to 13.66 (2026-12-06, ExifTool commit 6585aa94)
+
+Two releases at once (13.65 and 13.66). `upgrade_diff.py` found 18 subs
+changed or added, all ported:
+
+| Perl | Sub | Change |
+|---|---|---|
+| exiftool | (main) | `-o-`/`-out-`: `$noCopy`, the output file is created only if something changed |
+| exiftool | SetImageInfo | with `$noCopy`, an unchanged file is not copied (temporary file erased, counted as unchanged) |
+| exiftool | FilterArgfileLine | `#[CSTR]` lines un-escape only the common C escapes; any other escaped character stands for itself (github #530) |
+| ExifTool.pm | Error | a demoted error is warned as `[error] MSG` |
+| ExifTool.pm | ProcessJPEG | end of file ends the scan unless a marker was read (Xiaomi HEIC, github #525) |
+| BuildTagLookup.pm | new | Min/Max and IMAPB checks (MISB tags) |
+| Geotag.pm | LoadTrackLog | 70Mai `.txt` track logs; the new Google JSON format goes to the next line after its rewind |
+| M2TS.pm | ParsePID | stream type 6 as well as 0x15, MISB with or without the 5-byte header, "Use the ExtractEmbedded option" warning |
+| M2TS.pm | ProcessM2TS | a stream with a 'KLVA' descriptor is parsed; ES Descriptor verbose line through `%s` |
+| MISB.pm | GetFloat16, ReadBEROID, ReadIMAPB (new) | half floats, BER-OID tag IDs and values (`$_[1]` updated with the flag), ST1201 IMAPB values |
+| MISB.pm | ProcessKLV | BER-OID tag IDs, signed/float/IMAPB/BER-OID/float16 formats, Min/Max scaling, `Extra` in verbose mode, `$$et{FoundKLV}`; binary values referenced through a copy |
+| MISB.pm | ParseMISB | optional start offset, records through HandleTag, `SetGroup1` (Segment, Amend), local-set test for unknown keys (github #478, #479, #538) |
+| QuickTimeStream.pl | Process_text | Nextbase DateTimeStamp day from `$3` (github #521) |
+| WriteQuickTime.pl | WriteQuickTime | the new data of a subdirectory is dropped on a demoted error |
+| Writer.pl | Rationalize | a leading `+` on a fraction |
+| Writer.pl | WriteBinaryData | a subdirectory's Start checked against the directory length (github #523) |
+| XMP.pm | ConvertRational | a leading `+` on a rational (SF 72cc22184e) |
+
+With the dumps: the new MISB tables (ST0601.19 UAS Datalink and its
+sets), Sony, Canon (CR3 CMP1 tags), FujiFilm, ICC_Profile and Red tags,
+Photoshop ClippingPathInfo, DNG EmbeddedJXL, QuickTime UUID-Vivo (kept
+last when writing, through the existing `WriteLast`) and `©mdt`.
+
+ExifTool's git tree and its release differ for 13.66: the release
+(Image-ExifTool-13.66.tar.gz) has lib/Image/ExifTool/Vivo.pm, the table
+UUID-Vivo refers to, and the tag 13.66 of the repository does not (its
+MANIFEST lists it). The dumps come from the release's lib, and the judges
+ran against the release's tree (with the git tree, Perl prints "Can't
+find table Image::ExifTool::Vivo::Main" for every tag list and `-list`
+cases differ on that stderr only). Nothing else in lib or t differs but
+t/ExifTool_36.out, which only git has (a leftover no test reads).
+The CI fetches the tag's archive from GitHub as before, then
+`scripts/fill_release_files.sh` adds what MANIFEST lists and the tree
+lacks, from the release's tarball on SourceForge (nothing for a release
+whose tag is complete).
+
+New CLI cases: `-o-`/`-out-` (cli_cases_set_image_info.txt) and an
+argfile of `#[CSTR]` lines (cli_cases_options.txt, `cstr.args` written
+by compare_cli.py).
+
+Oracles changed by 13.66 (tests/expected*): CanonRaw.cr3 has the CMP1
+tags (CFALayout, CMP1Version, EncodingType, ImageDimensions, NumPlanes,
+StoredBitDepth, TileHeight, TileWidth, WaveletLevels); MISB.ts and
+MISB2.ts are new in tests/images.
+
+Judges against the 13.66 release:
+
+- its suite: 116 scripts, 116 pass, 611/611 tests (13.64 had 115 and
+  608; the new one is t/MISB.t, and t/XMP.t has a test more);
+- compare_images: 197 identical, 0 different;
+- compare_cli: cli_cases 171/171, options 193/193, program 121/121,
+  subs_a 86/86, subs_b 80/80, get_image_info 103/103, set_image_info
+  73/73, full modules 55/55;
+- `cargo test`: 241 passed, 0 failed (1 ignored);
+- parity: read 202/202 files identical, 0 deltas; write 469 cases, 0
+  failing, 432 ISO;
+- rawsamples: 458 files, the same in both modes but for
+  System:FileCreateDate (no File::StatX for the host's Perl), as with
+  13.64.
