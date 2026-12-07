@@ -28,7 +28,7 @@ concurrency:
 env:
   # (as ci.yml: PCRE2 built in, and the ExifTool release the port follows)
   PCRE2_SYS_STATIC: "1"
-  EXIFTOOL_VERSION: "13.64"
+  EXIFTOOL_VERSION: "13.66"
 
 jobs:
   # The timing page: every CLI case of the judges, run by Perl's exiftool and
@@ -57,6 +57,7 @@ jobs:
         run: |
           mkdir -p target/exiftool
           curl -fsSL "https://github.com/exiftool/exiftool/archive/refs/tags/$EXIFTOOL_VERSION.tar.gz" | tar xz -C target/exiftool
+          sh scripts/fill_release_files.sh "target/exiftool/exiftool-$EXIFTOOL_VERSION" "$EXIFTOOL_VERSION"
           echo "EXIFTOOL_DIR=$PWD/target/exiftool/exiftool-$EXIFTOOL_VERSION" >> "$GITHUB_ENV"
 
       - name: Build

@@ -18,7 +18,7 @@ env:
   # The Perl ExifTool release the port follows (src/api/mod.rs,
   # EXIFTOOL_VERSION; the lint job checks the two agree). Its source tree is
   # what the tests that need one and the judges of the parity job read.
-  EXIFTOOL_VERSION: "13.64"
+  EXIFTOOL_VERSION: "13.66"
 
 jobs:
   lint:
@@ -147,6 +147,7 @@ jobs:
         run: |
           mkdir -p target/exiftool
           curl -fsSL "https://github.com/exiftool/exiftool/archive/refs/tags/$EXIFTOOL_VERSION.tar.gz" | tar xz -C target/exiftool
+          sh scripts/fill_release_files.sh "target/exiftool/exiftool-$EXIFTOOL_VERSION" "$EXIFTOOL_VERSION"
           test -f "target/exiftool/exiftool-$EXIFTOOL_VERSION/lib/Image/ExifTool.pm"
           echo "EXIFTOOL_DIR=$(pwd -W 2>/dev/null || pwd)/target/exiftool/exiftool-$EXIFTOOL_VERSION" >> "$GITHUB_ENV"
 
@@ -314,6 +315,7 @@ jobs:
         run: |
           mkdir -p target/exiftool
           curl -fsSL "https://github.com/exiftool/exiftool/archive/refs/tags/$EXIFTOOL_VERSION.tar.gz" | tar xz -C target/exiftool
+          sh scripts/fill_release_files.sh "target/exiftool/exiftool-$EXIFTOOL_VERSION" "$EXIFTOOL_VERSION"
           test "$(perl "target/exiftool/exiftool-$EXIFTOOL_VERSION/exiftool" -ver)" = "$EXIFTOOL_VERSION"
           echo "EXIFTOOL_DIR=$PWD/target/exiftool/exiftool-$EXIFTOOL_VERSION" >> "$GITHUB_ENV"
 
