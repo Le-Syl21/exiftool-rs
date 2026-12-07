@@ -12,6 +12,11 @@ Condition 106
                 $$self{ColorSpecMethod} == 2 or
                 $$self{ColorSpecMethod} == 3
             
+Condition 131
+
+                $$self{Compression} and $$self{Compression} eq "52546" and
+                $$self{SubfileType} eq "0"
+            
 Condition 144
 
                 $$self{DIR_NAME} eq 'IFD1' or
@@ -900,18 +905,16 @@ Condition 26
 $$self{Model} !~ /\b60D\b/
 Condition 55
 $$self{Model} !~ /\bEOS M/ and $$valPt =~ /^\x18\0\0\0/
+Condition 141
+$$self{Model} !~ /^(DSC-(RX1RM3|RX10M5)|ILCE-(1|1M2|6700|7CM2|7CR|7M4|7M5|7RM5|7RM6|7SM3|9M3)|ILME-(FX2|FX3A?|FX30)|ILX-LR1|ZV-(E1|E10M2))\b/
+Condition 133
+$$self{Model} !~ /^(DSC-(RX1RM3|RX10M5)|ILCE-(1|1M2|6700|7CM2|7CR|7M4|7M5|7RM5|7RM6|7SM3|9M3)|ILME-(FX2|FX3A?|FX30)|ZV-(E1|E10M2))\b/
 Condition 26
 $$self{Model} !~ /^(DSC-)/
 Condition 41
 $$self{Model} !~ /^(DSC-RX100|Stellar)\b/
-Condition 132
-$$self{Model} !~ /^(DSC-RX1RM3|ILCE-(1|1M2|6700|7CM2|7CR|7M4|7M5|7RM5|7RM6|7SM3|9M3)|ILME-(FX2|FX3A?|FX30)|ILX-LR1|ZV-(E1|E10M2))\b/
-Condition 120
-$$self{Model} !~ /^(DSC-RX1RM3|ILCE-(1|6700|7CM2|7CR|7M4|7M5|7RM5|7RM6|7SM3|9M3)|ILME-(FX2|FX3A?|FX30)|ZV-(E1|E10M2))\b/
 Condition 34
 $$self{Model} !~ /^(DSC-|Stellar)/
-Condition 162
-$$self{Model} !~ /^(DSC-|Stellar|ILCE-(1|6100|6300|6400|6500|6600|6700|7C|7M3|7M4|7M5|7RM2|7RM3A?|7RM4A?|7RM5|7RM6|7SM2|7SM3|9|9M2)|ILCA-99M2|ILME-(FX2|FX3)|ZV-)/
 Condition 30
 $$self{Model} !~ /^(DSC-|ZV-)/
 Condition 31
@@ -1234,6 +1237,8 @@ Condition 34
 $$self{Model} =~ /^(DSC-|Stellar)/
 Condition 43
 $$self{Model} =~ /^(DSLR-A(450|500|550))\b/
+Condition 171
+$$self{Model} =~ /^(ILCA-(68|77M2)|ILCE-(3000|3500|5000|5100|6000|7|7M2|7R|7S|QX1)|NEX-(3N|5N|5T|6|7|F3|VG20E|VG30E|VG900)|SLT-(A37|A57|A58|A65|A65V|A77|A77V|A99|A99V))\b/
 Condition 78
 $$self{Model} =~ /^(ILCA-(68|77M2)|ILCE-(5000|5100|6000|7|7R|7S|QX1)|Lusso)\b/
 Condition 219
@@ -1314,8 +1319,8 @@ Condition 50
 $$self{Model} =~ /^(NEX-(3|5|5C|C3|VG10|VG10E))\b/
 Condition 68
 $$self{Model} =~ /^(NEX-|ILCE-|ILME-|Lunar|ZV-E10|ZV-E10M2|ZV-E1)\b/
-Condition 103
-$$self{Model} =~ /^(NEX-|ILCE-|ILME-|ZV-|DSC-(RX10M4|RX100M6|RX100M7|RX100M5A|HX95|HX99|RX0M2|RX1RM3))/
+Condition 110
+$$self{Model} =~ /^(NEX-|ILCE-|ILME-|ZV-|DSC-(RX10M4|RX10M5|RX100M6|RX100M7|RX100M5A|HX95|HX99|RX0M2|RX1RM3))/
 Condition 49
 $$self{Model} =~ /^(NEX-|ILCE-|ILME-|ZV-|DSC-RX)/
 Condition 38
@@ -2106,8 +2111,8 @@ Condition 42
 $$valPt =~ /^[\x09\x0d\x0a\x20-\x7e]+\0*$/
 Condition 28
 $$valPt =~ /^[\x1b\x40\x7d]/
-Condition 52
-$$valPt =~ /^[\x23\x24\x26\x28\x31\x32\x33\x41\x43]/
+Condition 56
+$$valPt =~ /^[\x23\x24\x26\x28\x31\x32\x33\x34\x41\x43]/
 Condition 48
 $$valPt =~ /^[\x3a\xb3\x7e\x9a\x25\xe1\x76\x8b]/
 Condition 30
@@ -2344,6 +2349,8 @@ Condition 64
 $$valPt=~/^c2cs\x00\x11\x00\x10\x80\x00\x00\xaa\x00\x38\x9b\x71/
 Condition 64
 $$valPt=~/^casg\x00\x11\x00\x10\x80\x00\x00\xaa\x00\x38\x9b\x71/
+Condition 28
+$$valPt=~/^vivoMediaExtInfo/
 Condition 11
 $count != 6
 Condition 82
@@ -2515,8 +2522,8 @@ Condition 115
 ($$self{LensInfoSerial} or $$self{RFLensType}) and (not defined $$self{LensModel} or $$self{LensModel} =~ /\bIS\b/)
 Condition 78
 ($$self{LensInfoSerial} or $$self{RFLensType}) and not $$self{LensInfoLayout2}
-Condition 112
-($$self{Model} !~ /^DSC-/) or ($$self{Model} =~ /^DSC-(RX10M4|RX100M6|RX100M7|RX100M5A|HX95|HX99|RX0M2|RX1RM3)/)
+Condition 119
+($$self{Model} !~ /^DSC-/) or ($$self{Model} =~ /^DSC-(RX10M4|RX10M5|RX100M6|RX100M7|RX100M5A|HX95|HX99|RX0M2|RX1RM3)/)
 Condition 99
 ($$self{Model} =~ /^(ILCE-(7(R|S|M2)?|[56]000|5100|QX1))\b/) and (($$self{FlashFired} & 0x01) != 1)
 Condition 86
@@ -2686,8 +2693,8 @@ Hook 71
 $varSize += ($$self{CanonFirm} ? -4 : 0x10000) if $$self{CanonFirm} < 2
 Hook 71
 $varSize += ($$self{CanonFirm} ? -8 : 0x10000) if $$self{CanonFirm} < 2
-Hook 63
-$varSize += 1 if $$self{Model} =~ /^(ILME-FX2|ILCE-(7M5|7RM6))/
+Hook 74
+$varSize += 1 if $$self{Model} =~ /^(ILME-FX2|DSC-RX10M5|ILCE-(7M5|7RM6))/
 Hook 36
 $varSize += 1 if $$self{NewLensData}
 Hook 113
@@ -3419,6 +3426,16 @@ PrintConv 97
         $_ = sprintf('%.6f', $_) foreach @a;
         "@a";
     
+PrintConv 101
+
+        require Image::ExifTool::GPS;
+        Image::ExifTool::GPS::ToDMS($self, $val, 1, "E");
+    
+PrintConv 101
+
+        require Image::ExifTool::GPS;
+        Image::ExifTool::GPS::ToDMS($self, $val, 1, "N");
+    
 PrintConv 17
 "$prt[0] $prt[1]"
 PrintConv 18
@@ -3444,6 +3461,8 @@ PrintConv 8
 PrintConv 11
 "$val Flow"
 PrintConv 9
+"$val GB"
+PrintConv 9
 "$val Hz"
 PrintConv 8
 "$val J"
@@ -3453,6 +3472,8 @@ PrintConv 8
 "$val L"
 PrintConv 12
 "$val L/min"
+PrintConv 10
+"$val MHz"
 PrintConv 8
 "$val N"
 PrintConv 11
@@ -3481,6 +3502,8 @@ PrintConv 13
 "$val cycles"
 PrintConv 10
 "$val dBm"
+PrintConv 12
+"$val deg/s"
 PrintConv 14
 "$val degrees"
 PrintConv 24
@@ -3535,6 +3558,8 @@ PrintConv 16
 "$val mL/kg/min"
 PrintConv 9
 "$val mS"
+PrintConv 11
+"$val mbar"
 PrintConv 18
 "$val micrometers"
 PrintConv 10
@@ -3573,6 +3598,8 @@ PrintConv 18
 "$val strokes/min"
 PrintConv 10
 "$val tss"
+PrintConv 9
+"$val us"
 PrintConv 12
 "$val watts"
 PrintConv 12
@@ -4240,6 +4267,8 @@ PrintConv 25
 sprintf("%.4f", $val) + 0
 PrintConv 31
 sprintf("%.4g ms", $val * 1000)
+PrintConv 20
+sprintf("%.4x",$val)
 PrintConv 40
 sprintf("%.4x%.5d",$val>>16,$val&0xffff)
 PrintConv 20
@@ -4995,6 +5024,16 @@ RawConv 129
 
             (ref $val eq 'ARRAY' ? $$val[0] : $val) =~ /^(3ds Max)/ and $$self{Software} = $1;
             return $val;
+        
+RawConv 367
+
+            @grps = $self->GetGroup($$val{0});
+            my $image = $self->ExtractBinary($val[0], $val[1], 'PreviewJXL');
+            unless ($image =~ /^(Binary data|\xff\x0a|\0\0\0\x0cJXL \x0d\x0a......ftypjxl )/s) {
+                $self->Warn("$tag is not a valid JXL image",1);
+                return undef;
+            }
+            return \$image;
         
 RawConv 164
 
@@ -6719,12 +6758,6 @@ ValueConv 132
             my $charset = $self->Options('CharsetPhotoshop') || 'Latin';
             return $self->Decode($val, $charset);
         
-ValueConv 189
-
-            my $len = ord($val);
-            $val = substr($val, 0, $len+1) if $len < length($val);
-            return Image::ExifTool::Photoshop::ConvertPascalString($self,$val);
-        
 ValueConv 265
 
             my $offset = 315964800;
@@ -7337,6 +7370,8 @@ ValueConv 33
 $self->Decode($val, "UTF16","II")
 ValueConv 27
 $self->Decode($val, "UTF8")
+ValueConv 66
+$self->Decode($val, $self->Options("CharsetPhotoshop") || "Latin")
 ValueConv 55
 $self->Decode($val, $self->Options("CharsetQuickTime"))
 ValueConv 31
@@ -7365,32 +7400,18 @@ ValueConv 13
 $val & 0x7fff
 ValueConv 17
 $val & 0x7fffffff
-ValueConv 20
-$val * .075 / 0x7fff
 ValueConv 12
 $val * 0.036
 ValueConv 12
 $val * 1.852
 ValueConv 10
 $val * 100
-ValueConv 17
-$val * 100 / 0xff
 ValueConv 11
 $val * 1000
-ValueConv 21
-$val * 10000 / 0xffff
 ValueConv 20
 $val * 16000 + 48000
-ValueConv 19
-$val * 180 / 0x7fff
-ValueConv 23
-$val * 180 / 0x7fffffff
 ValueConv 23
 $val * 180 / 0x80000000
-ValueConv 19
-$val * 180 / 0xffff
-ValueConv 27
-$val * 19900 / 0xffff - 900
 ValueConv 11
 $val * 1e-5
 ValueConv 11
@@ -7404,31 +7425,15 @@ $val * 2
 ValueConv 12
 $val * 2 / 3
 ValueConv 18
-$val * 20 / 0x7fff
-ValueConv 18
 $val * 25.4 / 1000
 ValueConv 10
 $val * 3.6
 ValueConv 17
 $val * 3.6 / 1000
-ValueConv 19
-$val * 327 / 0x7fff
-ValueConv 19
-$val * 360 / 0xffff
-ValueConv 23
-$val * 360 / 0xffffffff
 ValueConv 21
 $val * 4e-8 + 0.27219
 ValueConv 9
 $val * 50
-ValueConv 18
-$val * 50 / 0x7fff
-ValueConv 20
-$val * 5000 / 0xffff
-ValueConv 27
-$val * 5000000 / 0xffffffff
-ValueConv 22
-$val * 90 / 0x7fffffff
 ValueConv 8
 $val + 1
 ValueConv 8
