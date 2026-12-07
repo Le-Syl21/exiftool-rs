@@ -34,6 +34,8 @@ BracketMode	Off
 BracketShotNumber	0
 BracketValue	0
 BulbDuration	0
+CFALayout	GRBG
+CMP1Version	0100
 CameraISO	Auto
 CameraTemperature	38 C
 CameraType	EOS High-end
@@ -97,6 +99,7 @@ DualPixelRaw	Off
 Duration	1.00 s
 DustRemovalData	(Binary data 1024 bytes, use -b option to extract)
 EasyMode	Manual
+EncodingType	Raw/craw
 ExifByteOrder	Little-endian (Intel, II)
 ExifImageHeight	4000
 ExifImageWidth	6000
@@ -141,6 +144,7 @@ HighlightTonePriority	Off
 HyperfocalDistance	3.33 m
 ISO	12800
 ISOExpansion	Off
+ImageDimensions	6288x4056
 ImageHeight	4000
 ImageSize	6000x4000
 ImageUniqueID	3b7f679f6bf5d5e1b60ca2b2f051a029
@@ -194,6 +198,7 @@ NDFilter	n/a
 NextTrackID	5
 NormalWhiteLevel	13035
 NumAFPoints	143
+NumPlanes	4
 OffsetTime	+00:00
 OffsetTimeDigitized	+00:00
 OffsetTimeOriginal	+00:00
@@ -259,6 +264,7 @@ SoftFocusFilter	Off
 SourceImageHeight	4056
 SourceImageWidth	6288
 SpecularWhiteLevel	14338
+StoredBitDepth	14
 SubSecCreateDate	2018:02:21 12:08:56.21+00:00
 SubSecDateTimeOriginal	2018:02:21 12:08:56.21+00:00
 SubSecModifyDate	2018:02:21 12:08:56.21+00:00
@@ -269,6 +275,8 @@ TargetAperture	3.6
 TargetExposureTime	1/81
 ThumbnailImage	(Binary data 28 bytes, use -b option to extract)
 ThumbnailImageValidArea	0 159 6 113
+TileHeight	1080
+TileWidth	1624
 TimeScale	1
 TimeStamp	2018:02:21 12:08:56.21
 TimeZone	+00:00
@@ -306,6 +314,7 @@ WB_RGGBLevelsMeasured	1104 1024 1024 1789
 WB_RGGBLevelsShade	1792 1024 1024 1147
 WB_RGGBLevelsTungsten	1104 1024 1024 1879
 WatercolorFilter	Off
+WaveletLevels	0
 WhiteBalance	Auto
 WhiteBalanceBlue	0
 WhiteBalanceRed	0

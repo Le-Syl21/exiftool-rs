@@ -1,0 +1,31 @@
+Checksum	7263
+FileType	M2T
+FileTypeExtension	m2t
+FrameCenterElevation	-4.52 m
+FrameCenterLatitude	54 deg 44' 56.84" N
+FrameCenterLongitude	110 deg 2' 47.90" W
+GPSAltitude	1532.27 m
+GPSDateTime	2009:06:17 16:53:05.099653Z
+GPSLatitude	54 deg 40' 52.76" N
+GPSLongitude	110 deg 10' 6.82" W
+GPSPosition	54 deg 40' 52.76" N, 110 deg 10' 6.82" W
+GPSSpeed	46 m/s
+GPSTrack	86.1066605630579
+GroundRange	10820.6749453257
+HorizontalFieldOfView	0.365300984206912
+ImageCoordinateSystem	Geodetic WGS84
+MIMEType	video/mpeg
+PitchAngle	3.35947752311777
+RollAngle	0.515762810144352
+SensorName	EON
+SensorRelativeAzimuthAngle	46.1031494117582
+SensorRelativeElevationAngle	-4.41094972398642
+SensorRelativeRollAngle	358.202606308787
+SlantRange	10928.6245449746
+TargetLocationElevation	-4.52 m
+TargetLocationLatitude	54 deg 44' 56.84" N
+TargetLocationLongitude	110 deg 2' 47.90" W
+TargetWidth	0.00106403604174592
+UAS_LSVersionNumber	1
+VerticalFieldOfView	0.205996795605402
+Warning	[minor] Use the ExtractEmbedded option to extract all timed metadata

@@ -1,0 +1,31 @@
+AudioStreamType	MPEG-2 AAC Audio
+FileType	M2T
+FileTypeExtension	m2t
+FrameCenterElevation	1855.36 m
+FrameCenterLatitude	41 deg 8' 17.91" N
+FrameCenterLongitude	104 deg 47' 7.81" W
+GPSAltitude	2936.37 m
+GPSDateTime	2012:09:19 20:40:44.105300Z
+GPSLatitude	41 deg 8' 37.84" N
+GPSLongitude	104 deg 48' 20.15" W
+GPSPosition	41 deg 8' 37.84" N, 104 deg 48' 20.15" W
+GPSTrack	201.272602426184
+HorizontalFieldOfView	18.6523231860838
+ImageCoordinateSystem	
+MIMEType	video/mpeg
+MissionID	ESRI_Metadata_Collect
+OffsetCornerLatitude1	0.00210348826563311
+OffsetCornerLatitude2	-0.00477690969573046
+OffsetCornerLongitude1	0.00650959807123019
+PitchAngle	4.17981505783258
+ProjectIDCode	C208B
+RollAngle	-4.26343577379681
+SensorName	
+SensorRelativeAzimuthAngle	266.406250108594
+SensorRelativeElevationAngle	-26.601562540327
+SensorRelativeRollAngle	0
+SlantRange	2096.38965364927
+TailNumber	N97826
+TargetWidth	0
+VerticalFieldOfView	10.4921034561685
+Warning	[minor] Use the ExtractEmbedded option to extract all timed metadata

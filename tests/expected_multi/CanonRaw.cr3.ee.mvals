@@ -55,6 +55,10 @@ BracketValue	0
 BracketValue	0
 BulbDuration	0
 BulbDuration	0
+CFALayout	GRBG
+CFALayout	RGGB
+CMP1Version	0100
+CMP1Version	0100
 CameraISO	Auto
 CameraISO	Auto
 CameraTemperature	38 C
@@ -141,6 +145,8 @@ Duration	1.00 s
 DustRemovalData	(Binary data 1024 bytes, use -b option to extract)
 EasyMode	Manual
 EasyMode	Manual
+EncodingType	Raw/craw
+EncodingType	Raw/craw
 ExifByteOrder	Little-endian (Intel, II)
 ExifByteOrder	Little-endian (Intel, II)
 ExifByteOrder	Little-endian (Intel, II)
@@ -215,6 +221,8 @@ ISO	12800
 ISO	12800
 ISO	12800
 ISOExpansion	Off
+ImageDimensions	1624x1080
+ImageDimensions	6288x4056
 ImageHeight	1080
 ImageHeight	1080
 ImageHeight	4000
@@ -225,9 +233,9 @@ ImageSize	6000x4000
 ImageUniqueID	3b7f679f6bf5d5e1b60ca2b2f051a029
 ImageWidth	1624
 ImageWidth	1624
-ImageWidth	3144
 ImageWidth	6000
 ImageWidth	6000
+ImageWidth	6288
 ImageWidth	6288
 InternalSerialNumber	CG0156580
 JpgFromRaw	(Binary data 29 bytes, use -b option to extract)
@@ -316,6 +324,8 @@ NextTrackID	5
 NormalWhiteLevel	13035
 NumAFPoints	143
 NumAFPoints	143
+NumPlanes	4
+NumPlanes	4
 OffsetTime	+00:00
 OffsetTimeDigitized	+00:00
 OffsetTimeOriginal	+00:00
@@ -408,6 +418,8 @@ SourceImageWidth	1624
 SourceImageWidth	6000
 SourceImageWidth	6288
 SpecularWhiteLevel	14338
+StoredBitDepth	14
+StoredBitDepth	14
 SubSecCreateDate	2018:02:21 12:08:56.21+00:00
 SubSecDateTimeOriginal	2018:02:21 12:08:56.21+00:00
 SubSecModifyDate	2018:02:21 12:08:56.21+00:00
@@ -420,6 +432,10 @@ TargetExposureTime	1/81
 TargetExposureTime	1/81
 ThumbnailImage	(Binary data 28 bytes, use -b option to extract)
 ThumbnailImageValidArea	0 159 6 113
+TileHeight	1080
+TileHeight	4056
+TileWidth	1624
+TileWidth	3144
 TimeScale	1
 TimeStamp	2018:02:21 12:08:56.21
 TimeZone	+00:00
@@ -489,6 +505,8 @@ WB_RGGBLevelsMeasured	1104 1024 1024 1789
 WB_RGGBLevelsShade	1792 1024 1024 1147
 WB_RGGBLevelsTungsten	1104 1024 1024 1879
 WatercolorFilter	Off
+WaveletLevels	0
+WaveletLevels	0
 WhiteBalance	Auto
 WhiteBalance	Auto
 WhiteBalance	Auto

@@ -34,6 +34,8 @@ BracketMode
 BracketShotNumber
 BracketValue
 BulbDuration
+CFALayout
+CMP1Version
 CameraISO
 CameraTemperature
 CameraType
@@ -98,6 +100,7 @@ DualPixelRaw
 Duration
 DustRemovalData
 EasyMode
+EncodingType
 ExifByteOrder
 ExifImageHeight
 ExifImageWidth
@@ -149,6 +152,7 @@ HighlightTonePriority
 HyperfocalDistance
 ISO
 ISOExpansion
+ImageDimensions
 ImageHeight
 ImageSize
 ImageUniqueID
@@ -202,6 +206,7 @@ NDFilter
 NextTrackID
 NormalWhiteLevel
 NumAFPoints
+NumPlanes
 OffsetTime
 OffsetTimeDigitized
 OffsetTimeOriginal
@@ -267,6 +272,7 @@ SoftFocusFilter
 SourceImageHeight
 SourceImageWidth
 SpecularWhiteLevel
+StoredBitDepth
 SubSecCreateDate
 SubSecDateTimeOriginal
 SubSecModifyDate
@@ -277,6 +283,8 @@ TargetAperture
 TargetExposureTime
 ThumbnailImage
 ThumbnailImageValidArea
+TileHeight
+TileWidth
 TimeScale
 TimeStamp
 TimeZone
@@ -314,6 +322,7 @@ WB_RGGBLevelsMeasured
 WB_RGGBLevelsShade
 WB_RGGBLevelsTungsten
 WatercolorFilter
+WaveletLevels
 WhiteBalance
 WhiteBalanceBlue
 WhiteBalanceRed

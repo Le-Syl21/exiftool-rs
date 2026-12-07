@@ -34,6 +34,8 @@ BracketMode	Canon	Image
 BracketShotNumber	Canon	Image
 BracketValue	Canon	Image
 BulbDuration	Canon	Image
+CFALayout	Track2	Image
+CMP1Version	Track2	Image
 CameraISO	Canon	Camera
 CameraTemperature	Canon	Camera
 CameraType	Canon	Camera
@@ -98,6 +100,7 @@ DualPixelRaw	Canon	Camera
 Duration	QuickTime	Video
 DustRemovalData	Canon	Camera
 EasyMode	Canon	Camera
+EncodingType	Track2	Image
 ExifByteOrder	File	Image
 ExifImageHeight	ExifIFD	Image
 ExifImageWidth	ExifIFD	Image
@@ -149,6 +152,7 @@ HighlightTonePriority	Canon	Camera
 HyperfocalDistance	Composite	Camera
 ISO	ExifIFD	Image
 ISOExpansion	CanonCustom	Camera
+ImageDimensions	Track3	Image
 ImageHeight	IFD0	Image
 ImageSize	Composite	Image
 ImageUniqueID	Canon	Image
@@ -202,6 +206,7 @@ NDFilter	Canon	Image
 NextTrackID	QuickTime	Video
 NormalWhiteLevel	Track4	Camera
 NumAFPoints	Canon	Camera
+NumPlanes	Track2	Image
 OffsetTime	ExifIFD	Time
 OffsetTimeDigitized	ExifIFD	Time
 OffsetTimeOriginal	ExifIFD	Time
@@ -267,6 +272,7 @@ SoftFocusFilter	Canon	Camera
 SourceImageHeight	Track3	Image
 SourceImageWidth	Track3	Image
 SpecularWhiteLevel	Track4	Camera
+StoredBitDepth	Track2	Image
 SubSecCreateDate	Composite	Time
 SubSecDateTimeOriginal	Composite	Time
 SubSecModifyDate	Composite	Time
@@ -277,6 +283,8 @@ TargetAperture	Canon	Image
 TargetExposureTime	Canon	Image
 ThumbnailImage	Canon	Preview
 ThumbnailImageValidArea	Canon	Camera
+TileHeight	Track2	Image
+TileWidth	Track2	Image
 TimeScale	QuickTime	Video
 TimeStamp	Track4	Time
 TimeZone	Canon	Time
@@ -314,6 +322,7 @@ WB_RGGBLevelsMeasured	Track4	Camera
 WB_RGGBLevelsShade	Track4	Camera
 WB_RGGBLevelsTungsten	Track4	Camera
 WatercolorFilter	Canon	Camera
+WaveletLevels	Track2	Image
 WhiteBalance	Canon	Image
 WhiteBalanceBlue	Canon	Image
 WhiteBalanceRed	Canon	Image
