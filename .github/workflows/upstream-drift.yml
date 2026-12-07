@@ -75,7 +75,9 @@ jobs:
             echo
             echo "<details><summary>Extensions declared upstream and not here ($(wc -l < /tmp/new-ext.txt))</summary>"
             echo
-            echo "Secondary, noisy signal: it also contains the formats we will not port."
+            echo "File types added upstream since the release ported here. The port runs"
+            echo "ExifTool's own modules, so it declares every type of the release it follows:"
+            echo "these arrive with the next upgrade (docs/port/UPGRADING.md)."
             echo
             echo '```'
             tr '\n' ' ' < /tmp/new-ext.txt | fold -sw 76
