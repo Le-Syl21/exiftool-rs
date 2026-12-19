@@ -522,27 +522,15 @@ impl App {
         self.flash_until = Some(std::time::Instant::now() + std::time::Duration::from_millis(1500));
     }
 
-    /// The fonts: egui's, then the Noto fonts of the CJK, Arabic,
-    /// Devanagari and Bengali scripts (downloaded at build time).
+    /// The fonts, from noto-fonts-dl: Noto Sans, the Noto fonts of the
+    /// CJK, Arabic, Devanagari and Bengali scripts, Noto Sans Symbols 2,
+    /// then Noto Color Emoji, and egui's own fonts last (all downloaded at
+    /// build time). The symbols come before the emoji so that the marks
+    /// drawn in a palette color (✏ ✔ ◀ ▶) stay monochrome, in that color;
+    /// only the pictographs Symbols 2 does not have (🌐 ⚙ 🌞 🌙) are drawn
+    /// as color emoji.
     fn font_definitions() -> egui::FontDefinitions {
-        let mut fonts = egui::FontDefinitions::default();
-        for (name, data) in noto_fonts_dl::load_fonts() {
-            fonts.font_data.insert(
-                name.clone(),
-                std::sync::Arc::new(egui::FontData::from_owned(data.clone())),
-            );
-            fonts
-                .families
-                .entry(egui::FontFamily::Proportional)
-                .or_default()
-                .push(name.clone());
-            fonts
-                .families
-                .entry(egui::FontFamily::Monospace)
-                .or_default()
-                .push(name.clone());
-        }
-        fonts
+        noto_fonts_dl::egui::FontSetup::new().emoji_first(false).build()
     }
 
     /// The keyboard shortcuts that are not a widget's own.
@@ -721,10 +709,12 @@ impl App {
             egui::ThemePreference::Light => self.text("theme_light"),
             egui::ThemePreference::Dark => self.text("theme_dark"),
         };
-        // (egui's own icons end "☀" with a variation selector)
+        // (all three color emoji: "☀" and "💻" are in Noto Sans Symbols 2,
+        // which comes first, so they would be drawn monochrome next to a
+        // color moon)
         let theme_icon = |t: egui::ThemePreference| match t {
-            egui::ThemePreference::System => "💻",
-            egui::ThemePreference::Light => "☀",
+            egui::ThemePreference::System => "⚙",
+            egui::ThemePreference::Light => "🌞",
             egui::ThemePreference::Dark => "🌙",
         };
         let combo = egui::ComboBox::from_id_salt("theme")
@@ -1349,10 +1339,14 @@ mod tests {
             events,
             ..Default::default()
         };
+        // (no painter takes the texture updates here: they are dropped,
+        // which epaint wants done by hand, `clear`, in debug builds)
         let mut out = ctx.run_ui(input(events), |ui| app.show(ui));
         for _ in 0..2 {
+            out.textures_delta.clear();
             out = ctx.run_ui(input(Vec::new()), |ui| app.show(ui));
         }
+        out.textures_delta.clear();
         let update = out.platform_output.accesskit_update.expect("an accessibility tree");
         update
             .nodes
@@ -1529,7 +1523,7 @@ mod tests {
         run(&mut app, &ctx, Vec::new());
         let font = egui::FontId::proportional(14.0);
         let mut missing = Vec::new();
-        let mut texts: Vec<String> = [EDITABLE_MARK, MODIFIED_MARK, "◀", "▶", "✔", "—", "🌐", "💻", "☀", "🌙"].iter().map(|s| s.to_string()).collect();
+        let mut texts: Vec<String> = [EDITABLE_MARK, MODIFIED_MARK, "◀", "▶", "✔", "—", "🌐", "⚙", "🌞", "🌙"].iter().map(|s| s.to_string()).collect();
         for (code, name) in i18n::AVAILABLE_LANGUAGES {
             texts.push(name.to_string());
             for key in ["open", "folder", "copy", "save", "about", "editable_legend", "theme", "theme_system", "theme_light", "theme_dark", "language", "prev_file", "next_file", "new_value", "welcome", "pending"] {

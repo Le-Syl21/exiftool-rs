@@ -73,7 +73,8 @@ unicode-width = "0.2"
 # The GUI's dependencies (feature "gui"), as on main: eframe with glow
 # (OpenGL) in place of its default wgpu, whose D3D12 backend does not build
 # on Windows; image for the icon, rfd for the file dialogs, and the Noto
-# fonts of the CJK, Arabic, Devanagari and Bengali scripts.
+# fonts: Noto Sans, the CJK, Arabic, Devanagari and Bengali scripts,
+# Symbols 2 (the monochrome marks ✏ ✔ ◀ ▶) and Color Emoji (🌐 ⚙ 🌞 🌙).
 eframe = { version = "0.38", optional = true, default-features = false, features = [
     "accesskit",
     "default_fonts",
@@ -82,12 +83,10 @@ eframe = { version = "0.38", optional = true, default-features = false, features
     "web_screen_reader",
     "x11",
 ] }
-# (egui 0.37 moved its emoji and symbol fonts behind a feature: without it
-# the marks and icons of the window, ✏ 🌐 ☀ 🌙, are drawn as empty boxes)
-egui = { version = "0.38", optional = true, features = ["monochrome_emoji_fonts"] }
+egui = { version = "0.38", optional = true }
 image = { version = "0.25", optional = true, default-features = false, features = ["jpeg", "png", "gif", "bmp", "tiff"] }
 rfd = { version = "0.18", optional = true }
-noto-fonts-dl = { version = "0.1.10", optional = true, features = ["ar", "bn", "hi", "ja", "ko", "zh", "zh_tw"] }
+noto-fonts-dl = { version = "0.2.0", optional = true, features = ["ar", "bn", "egui", "hi", "ja", "ko", "zh", "zh_tw", "zsye", "zsym2"] }
 
 # The binaries' global allocator (exiftool-rs, exiftool-rs-gui and the
 # run_t judge): rusty_alloc, a pure-Rust remake of mimalloc. The

@@ -1308,6 +1308,7 @@ dependencies = [
  "hashbrown 0.17.1",
  "log",
  "peniko",
+ "png",
  "skrifa",
  "smallvec",
  "vello_common",
@@ -1881,10 +1882,12 @@ dependencies = [
 
 [[package]]
 name = "noto-fonts-dl"
-version = "0.1.12"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8da80182ffc34cd97be52c604081abf98f9029e27f62b4475a5def0eeaa45f79"
+checksum = "02160142cba92ce893668fbc15c1bb124a8c1afcbe97b5a9283736554dbb7d9b"
 dependencies = [
+ "egui",
+ "epaint",
  "lzma-rust2",
  "serde_json",
  "ureq",
@@ -3070,7 +3073,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.6",
  "windows-sys 0.61.2",
@@ -3346,6 +3349,7 @@ dependencies = [
  "guillotiere",
  "log",
  "peniko",
+ "png",
  "smallvec",
  "thiserror 2.0.21",
 ]
@@ -3361,6 +3365,7 @@ dependencies = [
  "fearless_simd_macros",
  "glifo",
  "hashbrown 0.17.1",
+ "png",
  "vello_common",
 ]
 
