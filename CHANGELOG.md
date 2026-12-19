@@ -2,6 +2,16 @@
 
 All notable changes to `exiftool-rs` are documented here.
 
+## [1.1.1] - 2026-12-19
+
+### Changed
+
+- GUI only (`gui` feature): the icons of the window are color emoji (🌐 language, ⚙ 🌞 🌙
+  theme), from Noto Color Emoji; the marks drawn in the theme's colors (✏ editable, ● edited,
+  ✔ saved, ◀ ▶) stay monochrome, from Noto Sans Symbols 2. The text is in Noto Sans. Fonts
+  from noto-fonts-dl 0.2.0, which egui's own fonts now only back up. No change to the library
+  or the command line.
+
 ## [1.1.0] - 2026-12-07
 
 ### Changed
