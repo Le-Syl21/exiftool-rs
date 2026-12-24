@@ -2,6 +2,14 @@
 
 All notable changes to `exiftool-rs` are documented here.
 
+## [Unreleased]
+
+### Added
+
+- GUI only: the window offers the newer version. When a release is out, the About button says
+  so; one click downloads it, checks it against the SHA-256 GitHub gives, installs it and
+  restarts, never over edits that are not saved. In the 21 languages.
+
 ## [1.1.1] - 2026-12-19
 
 ### Changed
