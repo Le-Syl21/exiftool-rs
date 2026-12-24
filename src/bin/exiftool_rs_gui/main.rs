@@ -1093,7 +1093,7 @@ impl App {
                 ui.add_space(4.0);
                 ui.hyperlink_to("GitHub", "https://github.com/Le-Syl21/exiftool-rs");
                 ui.add_space(4.0);
-                ui.hyperlink_to("Discord — community & support", "https://discord.gg/T37DYHmt2j");
+                ui.hyperlink_to("Discord — community & support", "https://discord.gg/G7RY8dBCFz");
                 ui.add_space(8.0);
                 ui.label(
                     RichText::new("Sylvain (project creator) + Claude (implementation)")
