@@ -190,7 +190,7 @@ fn strptime(buf: &[u8], mut b: usize, fmt: &[u8], tm: &mut Tm, got_gmt: &mut boo
                     tm.wday = i as i64;
                     b += names[i].len();
                 }
-                b'U' | b'V' | b'W' => {
+                b'U'..=b'W' => {
                     let i = digits(buf, &mut b, 2)?;
                     if i > 53 {
                         return None;
