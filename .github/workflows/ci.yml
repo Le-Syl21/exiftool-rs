@@ -106,7 +106,8 @@ jobs:
             target: x86_64-pc-windows-msvc
             label: windows-x86_64
 
-    runs-on: ${{ matrix.os }}
+    # Our own Mac when the variable MAC_RUNNER names it, never for a pull request.
+    runs-on: ${{ matrix.os == 'macos-latest' && github.event_name != 'pull_request' && vars.MAC_RUNNER || matrix.os }}
     name: ${{ matrix.label }}
     defaults:
       run:
