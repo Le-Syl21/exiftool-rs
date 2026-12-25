@@ -160,7 +160,8 @@ checksum = "fc7eb209b1518d6bb87b283c20095f5228ecda460da70b44f0802523dea6da04"
 [[package]]
 name = "app-update"
 version = "0.1.0"
-source = "git+https://github.com/Le-Syl21/app-update#1c5aa485cb023023087f45e000768a635dd9a3a6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3f8919c34c7d4434e4d5127d206835d98e03a410a705e6865cebb0841767ca01"
 dependencies = [
  "flate2",
  "semver",
@@ -1066,7 +1067,7 @@ dependencies = [
 
 [[package]]
 name = "exiftool-rs"
-version = "1.1.1"
+version = "1.2.0"
 dependencies = [
  "app-update",
  "bzip2",

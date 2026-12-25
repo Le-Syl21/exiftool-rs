@@ -4,6 +4,8 @@ All notable changes to `exiftool-rs` are documented here.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-25
+
 ### Added
 
 - GUI only: the window offers the newer version. When a release is out, the About button says
