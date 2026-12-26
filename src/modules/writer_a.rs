@@ -5259,6 +5259,7 @@ fn set_new_value_body(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Valu
                     //### eval DelCheck ($self, $tagInfo, $wantGroup)
                     let (mut sv, mut ti, mut wg, mut tg, mut v, mut vl) = (self_.clone(), tag_info.clone(), want_group.clone(), tag.clone(), val.clone(), value.clone());
                     let mut err2 = eval_vars(it, &del_check, &mut [("self", &mut sv), ("tagInfo", &mut ti), ("wantGroup", &mut wg), ("tag", &mut tg), ("val", &mut v), ("value", &mut vl)], |_| {}, Want::Scalar)?;
+                    val = v; // (DelCheck may set $val)
                     let e = eval_error(it);
                     if e.truthy() {
                         it.warn(e)?;
