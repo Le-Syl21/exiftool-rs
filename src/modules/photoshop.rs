@@ -111,6 +111,142 @@ fn local_topic<T>(it: &mut Interp, f: impl FnOnce(&mut Interp) -> ER<T>) -> ER<T
     r
 }
 
+/// Process Photoshop Notes annotations from an 'Anno' tagged block
+/// Inputs: 0) ExifTool ref, 1) dirInfo ref, 2) tag table ref
+/// Returns: 1 on success
+pub fn process_annotations(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
+    let (et, dir_info, tag_table_ptr) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
+    let data_pt = dir_info.get("DataPt");
+    pl::at(816);
+    let data = pl::sderef(&data_pt)?;
+    let dir_len = pl::length(&data);
+    if pl::lt(&dir_len, &n(8)) {
+        return ret(n(0));
+    }
+    if !(pl::num_eq(&call(it, "Get16u", vec![data_pt.clone(), n(0)])?, &n(2)) && pl::num_eq(&call(it, "Get16u", vec![data_pt.clone(), n(2)])?, &n(1))) {
+        return ret(n(0));
+    }
+    let num = call(it, "Get32u", vec![data_pt.clone(), n(4)])?;
+    pl::method(it, &et, "VerboseDir", vec![pl::s("Annotations"), num.clone(), dir_len.clone()])?;
+    let handle = |it: &mut Interp, tag: &str, v: Value| -> ER<Value> { pl::method(it, &et, "HandleTag", vec![tag_table_ptr.clone(), pl::s(tag), v]) };
+    handle(it, "NoteCount", num.clone())?;
+    let cs = pl::method(it, &et, "Options", vec![pl::s("CharsetPhotoshop")])?;
+    let charset = if cs.truthy() { cs } else { pl::s("Latin") };
+    let mut pos = n(8);
+    let mut i = n(0);
+    while pl::lt(&i, &num) {
+        if pl::gt(&pl::add(&pos, &n(54)), &dir_len) {
+            break;
+        }
+        let size = call(it, "Get32u", vec![data_pt.clone(), pos.clone()])?;
+        let end = pl::add(&pos, &size);
+        if pl::lt(&size, &n(54)) || pl::gt(&end, &dir_len) {
+            break;
+        }
+        let type_ = substr(it, &data, &pl::add(&pos, &n(4)), Some(&n(4)))?;
+        let mut rect = Vec::new();
+        for k in 0..4 {
+            rect.push(call(it, "Get32s", vec![data_pt.clone(), pl::add(&pl::add(&pos, &n(12)), &n(4 * k))])?);
+        }
+        // author, name and modification date Pascal strings (each padded to even)
+        let mut p = pl::add(&pos, &n(54));
+        let mut str_ = Vec::new();
+        for _ in 0..3 {
+            let nn = if pl::lt(&p, &end) { call(it, "Get8u", vec![data_pt.clone(), p.clone()])? } else { n(0) };
+            str_.push(if pl::le(&pl::add(&pl::add(&p, &n(1)), &nn), &end) { substr(it, &data, &pl::add(&p, &n(1)), Some(&nn))? } else { pl::s("") });
+            p = pl::add(&p, &pl::add(&nn, &n(1)));
+            if !ops::bit_and(&nn, &n(1)).truthy() {
+                p = pl::add(&p, &n(1)); // pad to even length
+            }
+        }
+        let mut text = pl::s("");
+        if pl::le(&pl::add(&p, &n(12)), &end) && substr(it, &data, &pl::add(&p, &n(4)), Some(&n(4)))?.eq_str("txtC") {
+            let mut nn = call(it, "Get32u", vec![data_pt.clone(), pl::add(&p, &n(8))])?;
+            if pl::gt(&pl::add(&pl::add(&p, &n(12)), &nn), &end) {
+                nn = pl::sub(&pl::sub(&end, &p), &n(12));
+            }
+            let mut dat = substr(it, &data, &pl::add(&p, &n(12)), Some(&nn))?;
+            if re(r"^\xfe\xff", "").subst(&mut dat, false, |_| Vec::new()) > 0 {
+                // UTF16 (not UCS2) so non-BMP characters in the note (eg. emoji,
+                // stored as surrogate pairs) decode correctly instead of turning
+                // into invalid UTF-8
+                text = pl::method(it, &et, "Decode", vec![dat, pl::s("UTF16"), pl::s("MM")])?;
+            } else {
+                text = pl::method(it, &et, "Decode", vec![dat, charset.clone()])?;
+            }
+            pl::tr(&mut text, "\r", "\n", "");
+        }
+        let note_type = if type_.eq_str("txtA") {
+            pl::s("Text")
+        } else if type_.eq_str("sndA") {
+            pl::s("Sound")
+        } else {
+            type_
+        };
+        handle(it, "NoteTypes", note_type)?;
+        let author = pl::method(it, &et, "Decode", vec![str_[0].clone(), charset.clone()])?;
+        handle(it, "NoteAuthors", author)?;
+        handle(it, "NoteDates", str_[2].clone())?;
+        handle(it, "NoteRectangles", pl::join(" ", &rect))?;
+        handle(it, "NoteTexts", text)?;
+        pos = pl::add(&pos, &size);
+        i = pl::add(&i, &n(1));
+    }
+    ret(n(1))
+}
+
+/// Read a Photoshop resource header
+/// Inputs: 0) RAF ref, 1) PSB file flag, 2) end pos, 3) start pos ref
+/// Returns: 0) error string, 1) tag name, 2) data size
+///          and updates $$posPt to start of data if no error
+pub fn read_resource(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
+    let (raf, psb, end, pos_pt) = (arg(&a, 0), arg(&a, 1), arg(&a, 2), arg(&a, 3));
+
+    let buff = cell(Value::Undef);
+    let size;
+    pl::at(875);
+    if !read_eq(it, &raf, &buff, &n(8))? {
+        return ret(pl::s("Error reading resource"));
+    }
+    let mut sig = substr(it, &val(&buff), &n(0), Some(&n(4)))?;
+    if re(r"^(8BIM|8B64)$", "").is_match(&sig) {
+        call(it, "SetByteOrder", vec![pl::s("MM")])?;
+    } else if re(r"^(MIB8|46B8)$", "").is_match(&sig) {
+        // (little-endian resources)
+        call(it, "SetByteOrder", vec![pl::s("II")])?;
+        let b = swap_words(&val(&buff))?;
+        put(&buff, b);
+        sig = substr(it, &val(&buff), &n(0), Some(&n(4)))?;
+    } else {
+        return ret(pl::s("Bad resource type"));
+    }
+    let tag = substr(it, &val(&buff), &n(4), Some(&n(4)))?;
+    // an 8B64 signature indicates an 8-byte size (observed in PSB files
+    // written by Photoshop 2026; not mentioned in the specification),
+    // plus the following 8BIM tags use an 8-byte size in PSB files regardless
+    if sig.eq_str("8B64") || (psb.truthy() && re(r"^(LMsk|Lr16|Lr32|Layr|Mt16|Mt32|Mtrn|Alph|FMsk|lnk2|FEid|FXid|PxSD)$", "").is_match(&tag)) {
+        pl::at(893);
+        if pl::gt(&pl::add(&pl::sderef(&pos_pt)?, &n(16)), &end) {
+            return ret(pl::s("Short PSB resource"));
+        }
+        if !read_eq(it, &raf, &buff, &n(8))? {
+            return ret(pl::s("Truncated PSB resource"));
+        }
+        size = call(it, "Get64u", vec![rf(&buff), n(0)])?;
+        let p = pl::add(&pl::sderef(&pos_pt)?, &n(16));
+        pl::set_deref(&pos_pt, p)?;
+    } else {
+        if !read_eq(it, &raf, &buff, &n(4))? {
+            return ret(pl::s("Truncated PSB resource"));
+        }
+        size = call(it, "Get32u", vec![rf(&buff), n(0)])?;
+        pl::at(900);
+        let p = pl::add(&pl::sderef(&pos_pt)?, &n(12));
+        pl::set_deref(&pos_pt, p)?;
+    }
+    Ok(vec![Value::Undef, tag, size]) // success!
+}
+
 /// Process Photoshop layers and mask information section of PSD/PSB file
 /// Inputs: 0) ExifTool ref, 1) DirInfo ref, 2) tag table ref
 /// Returns: 1 on success (and seeks to the end of this section)
@@ -144,6 +280,8 @@ pub fn process_layers_and_mask(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<V
         put(&data, d);
         let mut len = get_len(it, &data)?; // length of layer info section
         let num = call(it, "Get16s", vec![rf(&data), psiz.clone()])?;
+        // remember where the global layer mask (then global tagged blocks) begins
+        let global_pos = pl::add(&pl::sub(&tell(it, &raf)?, &n(2)), &len);
         // check for Lr16 block if layers length is 0 (ref https://forums.adobe.com/thread/1540914)
         if pl::num_eq(&len, &n(0)) && pl::num_eq(&num, &n(0)) {
             if !read_eq(it, &raf, &data, &n(10))? {
@@ -184,6 +322,38 @@ pub fn process_layers_and_mask(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<V
         et.set("IsPSB", psb.clone()); // set PSB flag
         process_layers(it, vec![et.clone(), dinfo, tag_table_ptr.clone()], Want::Void)?;
 
+        // scan the global tagged blocks (after the global layer mask) for
+        // the 'Anno' block containing Photoshop Notes annotations
+        if seek(it, &raf, global_pos.clone(), 0)? && read_eq(it, &raf, &data, &n(4))? {
+            let pos = cell(pl::add(&pl::add(&global_pos, &n(4)), &call(it, "Get32u", vec![rf(&data), n(0)])?)); // skip global layer mask
+            while pl::le(&pl::add(&val(&pos), &n(12)), &end) {
+                seek(it, &raf, val(&pos), 0)?;
+                let r = read_resource(it, vec![raf.clone(), psb.clone(), end.clone(), rf(&pos)], Want::List)?;
+                let (err, tag, mut size) = (arg(&r, 0), arg(&r, 1), arg(&r, 2));
+                if err.truthy() {
+                    pl::method(it, &et, "Warn", vec![err])?;
+                    break;
+                }
+                if tag.eq_str("Anno") {
+                    let buff = cell(Value::Undef);
+                    if pl::lt(&size, &n(0x1000000)) && read_eq(it, &raf, &buff, &size)? {
+                        let dinfo = Value::new_hash();
+                        dinfo.set("DataPt", rf(&buff));
+                        dinfo.set("DataPos", val(&pos));
+                        dinfo.set("DirName", pl::s("Annotations"));
+                        let tbl = call(it, "GetTagTable", vec![pl::s("Image::ExifTool::Photoshop::Annotations")])?;
+                        pl::method(it, &et, "ProcessDirectory", vec![dinfo, tbl])?;
+                    }
+                    break;
+                }
+                let frag = ops::bit_and(&size, &n(3));
+                if frag.truthy() {
+                    size = pl::add(&size, &pl::sub(&n(4), &frag)); // pad size to multiple of 4
+                }
+                let p = pl::add(&val(&pos), &size);
+                put(&pos, p);
+            }
+        }
         // seek to the end of this section and return success flag
         ret(if seek(it, &raf, end, 0)? { n(1) } else { n(0) })
     })
@@ -217,7 +387,7 @@ pub fn process_layers(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
 
 fn process_layers_body(it: &mut Interp, a: Vec<Value>) -> ER<Vec<Value>> {
     let (et, dir_info, tag_table_ptr) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
-    let (buff, buf2) = (cell(Value::Undef), cell(Value::Undef));
+    let buff = cell(Value::Undef);
     let mut nn;
     // %count: the tags seen, in order of appearance
     let count = Value::new_hash();
@@ -321,46 +491,24 @@ fn process_layers_body(it: &mut Interp, a: Vec<Value>) -> ER<Vec<Value>> {
         pos = pl::add(&pos, &nn);
         // process additional layer info
         while pl::le(&pl::add(&pos, &n(12)), &nxt) {
-            if !read_eq(it, &raf, &buff, &n(12))? {
+            let pos_c = cell(pos.clone());
+            let r = read_resource(it, vec![raf.clone(), psb.clone(), nxt.clone(), rf(&pos_c)], Want::List)?;
+            pos = val(&pos_c);
+            let (err, tag, mut size) = (arg(&r, 0), arg(&r, 1), arg(&r, 2));
+            if err.truthy() {
+                pl::method(it, &et, "Warn", vec![err])?;
                 break;
             }
-            let mut dat = substr(it, &val(&buff), &n(0), Some(&n(8)))?;
-            if call(it, "GetByteOrder", vec![])?.eq_str("II") {
-                dat = swap_words(&dat)?;
-            }
-            let sig = substr(it, &dat, &n(0), Some(&n(4)))?;
-            if !(sig.eq_str("8BIM") || sig.eq_str("8B64")) {
-                break; // verify signature
-            }
-            let tag = substr(it, &dat, &n(4), Some(&n(4)))?;
-            // (some structures have an 8-byte size word [augh!]
-            // --> it would be great if '8B64' indicated a 64-bit version, and this may well
-            // be the case, but it is not mentioned in the Photoshop file format specification)
-            if psb.truthy() && re(r"^(LMsk|Lr16|Lr32|Layr|Mt16|Mt32|Mtrn|Alph|FMsk|lnk2|FEid|FXid|PxSD)$", "").is_match(&tag) {
-                if pl::gt(&pl::add(&pos, &n(16)), &nxt) {
-                    break;
-                }
-                if !read_eq(it, &raf, &buf2, &n(4))? {
-                    break;
-                }
-                let b = pl::concat(&val(&buff), &val(&buf2));
-                put(&buff, b);
-                nn = call(it, "Get64u", vec![rf(&buff), n(8)])?;
-                pos = pl::add(&pos, &n(4));
-            } else {
-                nn = call(it, "Get32u", vec![rf(&buff), n(8)])?;
-            }
-            pos = pl::add(&pos, &n(12));
-            if pl::gt(&pl::add(&pos, &nn), &nxt) {
+            if pl::gt(&pl::add(&pos, &size), &nxt) {
                 break;
             }
-            frag = ops::bit_and(&nn, &n(0x3));
+            frag = ops::bit_and(&size, &n(0x03));
             if tag_table_ptr.get(tag.to_bytes()).truthy() || verbose.truthy() {
                 // pad with empty entries if necessary to keep the same index for each item in the layer
                 if count.get(tag.to_bytes()).is_undef() {
                     count.set(tag.to_bytes(), n(0));
                 }
-                if !read_eq(it, &raf, &buff, &nn)? {
+                if !read_eq(it, &raf, &buff, &size)? {
                     break;
                 }
                 dinfo.set("DataPos", pos.clone());
@@ -369,7 +517,7 @@ fn process_layers_body(it: &mut Interp, a: Vec<Value>) -> ER<Vec<Value>> {
                     pl::method(it, &et, "HandleTag", vec![tag_table_ptr.clone(), tag.clone(), v])?;
                     count.set(tag.to_bytes(), pl::add(&count.get(tag.to_bytes()), &n(1)));
                 }
-                let mut args = vec![tag_table_ptr.clone(), tag.clone(), Value::Undef, pl::s("Start"), n(0), pl::s("Size"), nn.clone()];
+                let mut args = vec![tag_table_ptr.clone(), tag.clone(), Value::Undef, pl::s("Start"), n(0), pl::s("Size"), size.clone()];
                 args.extend(flatten(&dinfo));
                 pl::method(it, &et, "HandleTag", args)?;
                 count.set(tag.to_bytes(), pl::add(&count.get(tag.to_bytes()), &n(1)));
@@ -377,17 +525,17 @@ fn process_layers_body(it: &mut Interp, a: Vec<Value>) -> ER<Vec<Value>> {
                     if !seek(it, &raf, pl::sub(&n(4), &frag), 1)? {
                         break;
                     }
-                    nn = pl::add(&nn, &pl::sub(&n(4), &frag)); // pad to multiple of 4 bytes (PH NC)
+                    size = pl::add(&size, &pl::sub(&n(4), &frag)); // pad to multiple of 4 bytes (PH)
                 }
             } else {
                 if frag.truthy() {
-                    nn = pl::add(&nn, &pl::sub(&n(4), &frag));
+                    size = pl::add(&size, &pl::sub(&n(4), &frag));
                 }
-                if !seek(it, &raf, nn.clone(), 1)? {
+                if !seek(it, &raf, size.clone(), 1)? {
                     break;
                 }
             }
-            pos = pl::add(&pos, &nn); // step to start of next structure
+            pos = pl::add(&pos, &size); // step to start of next structure
         }
         pos = nxt;
         i = pl::add(&i, &n(1));
@@ -419,7 +567,6 @@ pub fn process_document_data(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec
     let mut dir_len = dir_info.get("DirLen");
     let mut pos = n(36); // length of header
     let buff = cell(Value::Undef);
-    let mut nn;
     let mut err = Value::Undef;
 
     pl::method(it, &et, "VerboseDir", vec![pl::s("Photoshop Document Data"), Value::Undef, dir_len.clone()])?;
@@ -448,57 +595,28 @@ pub fn process_document_data(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec
     dinfo.set("DataPt", rf(&buff));
     et.set("IsPSB", Value::from(psb)); // set PSB flag (needed when handling Layers directory)
     while pl::le(&pl::add(&pos, &n(12)), &dir_len) {
-        if !read_eq(it, &raf, &buff, &n(8))? {
-            err = pl::s("Error reading document data");
+        let pos_c = cell(pos.clone());
+        let r = read_resource(it, vec![raf.clone(), Value::from(psb), dir_len.clone(), rf(&pos_c)], Want::List)?;
+        pos = val(&pos_c);
+        let (tag, size) = (arg(&r, 1), arg(&r, 2));
+        err = arg(&r, 0);
+        if err.truthy() {
+            pl::method(it, &et, "Warn", vec![err.clone()])?;
             break;
         }
-        // set byte order according to byte order of first signature
-        if pl::num_eq(&pos, &n(36)) {
-            let o = if re(r"^(8BIM|8B64)", "").is_match(&val(&buff)) { "MM" } else { "II" };
-            call(it, "SetByteOrder", vec![pl::s(o)])?;
-        }
-        if call(it, "GetByteOrder", vec![])?.eq_str("II") {
-            let b = swap_words(&val(&buff))?;
-            put(&buff, b);
-        }
-        let sig = substr(it, &val(&buff), &n(0), Some(&n(4)))?;
-        if !(sig.eq_str("8BIM") || sig.eq_str("8B64")) {
-            err = pl::s("Bad photoshop resource"); // verify signature
-            break;
-        }
-        let tag = substr(it, &val(&buff), &n(4), Some(&n(4)))?;
-        if psb && re(r"^(LMsk|Lr16|Lr32|Layr|Mt16|Mt32|Mtrn|Alph|FMsk|lnk2|FEid|FXid|PxSD)$", "").is_match(&tag) {
-            if pl::gt(&pl::add(&pos, &n(16)), &dir_len) {
-                err = pl::s("Short PSB resource");
-                break;
-            }
-            if !read_eq(it, &raf, &buff, &n(8))? {
-                err = pl::s("Error reading PSB resource");
-                break;
-            }
-            nn = call(it, "Get64u", vec![rf(&buff), n(0)])?;
-            pos = pl::add(&pos, &n(4));
-        } else {
-            if !read_eq(it, &raf, &buff, &n(4))? {
-                err = pl::s("Error reading PSD resource");
-                break;
-            }
-            nn = call(it, "Get32u", vec![rf(&buff), n(0)])?;
-        }
-        pos = pl::add(&pos, &n(12));
-        if pl::gt(&pl::add(&pos, &nn), &dir_len) {
+        if pl::gt(&pl::add(&pos, &size), &dir_len) {
             err = pl::s("Truncated photoshop resource");
             break;
         }
-        let pad = ops::bit_and(&pl::sub(&n(4), &ops::bit_and(&nn, &n(3))), &n(3)); // number of padding bytes
+        let pad = ops::bit_and(&pl::sub(&n(4), &ops::bit_and(&size, &n(3))), &n(3)); // number of padding bytes
         let tag_info = tag_table_ptr.get(tag.to_bytes());
         if tag_info.truthy() || verbose.truthy() {
             if tag_info.truthy() && tag_info.get("SubDirectory").truthy() {
-                let fpos = pl::add(&pl::add(&tell(it, &raf)?, &nn), &pad);
+                let fpos = pl::add(&pl::add(&tell(it, &raf)?, &size), &pad);
                 let sub_table = call(it, "GetTagTable", vec![tag_info.path(&["SubDirectory", "TagTable"])])?;
                 let di = Value::new_hash();
                 di.set("RAF", raf.clone());
-                di.set("DirLen", nn.clone());
+                di.set("DirLen", size.clone());
                 pl::method(it, &et, "ProcessDirectory", vec![di, sub_table])?;
                 if !seek(it, &raf, fpos, 0)? {
                     err = pl::s("Seek error");
@@ -508,8 +626,8 @@ pub fn process_document_data(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec
                 let t = tell(it, &raf)?;
                 dinfo.set("DataPos", t);
                 dinfo.set("Start", n(0));
-                dinfo.set("Size", nn.clone());
-                if !read_eq(it, &raf, &buff, &nn)? {
+                dinfo.set("Size", size.clone());
+                if !read_eq(it, &raf, &buff, &size)? {
                     err = pl::s("Error reading photoshop resource");
                     break;
                 }
@@ -521,11 +639,11 @@ pub fn process_document_data(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec
                     break;
                 }
             }
-        } else if !seek(it, &raf, pl::add(&nn, &pad), 1)? {
+        } else if !seek(it, &raf, pl::add(&size, &pad), 1)? {
             err = pl::s("Seek error");
             break;
         }
-        pos = pl::add(&pos, &pl::add(&nn, &pad)); // step to start of next structure
+        pos = pl::add(&pos, &pl::add(&size, &pad)); // step to start of next structure
     }
     if err.truthy() {
         pl::method(it, &et, "Warn", vec![err])?;
@@ -813,6 +931,8 @@ pub fn process_psd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 pub fn register(it: &mut Interp) {
     it.define_native("Image::ExifTool::Photoshop::AUTOLOAD", autoload);
     it.define_native("Image::ExifTool::Photoshop::ConvertPascalString", convert_pascal_string);
+    it.define_native("Image::ExifTool::Photoshop::ProcessAnnotations", process_annotations);
+    it.define_native("Image::ExifTool::Photoshop::ReadResource", read_resource);
     it.define_native("Image::ExifTool::Photoshop::ProcessLayersAndMask", process_layers_and_mask);
     it.define_native("Image::ExifTool::Photoshop::ProcessChannelOptions", process_channel_options);
     it.define_native("Image::ExifTool::Photoshop::ProcessLayers", process_layers);
