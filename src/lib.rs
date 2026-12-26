@@ -1,4 +1,4 @@
-//! A faithful port of Perl ExifTool 13.66.
+//! A faithful port of Perl ExifTool 13.71.
 //!
 //! Each module mirrors one Perl file and keeps its sub names, so any function
 //! here can be read side by side with the Perl it comes from. See

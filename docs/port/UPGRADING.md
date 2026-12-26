@@ -1,6 +1,6 @@
 # Moving the port to a new ExifTool release
 
-The port follows one ExifTool release (`EXIFTOOL_VERSION`, today 13.66).
+The port follows one ExifTool release (`EXIFTOOL_VERSION`, today 13.71).
 Most of a release comes with the regenerated dumps: the tables and their
 Perl strings, the anonymous subs of the tables, the module-level data, the
 Lang modules. What does not is the code: every named sub of ExifTool and
@@ -366,3 +366,96 @@ Judges against the 13.66 release:
 - rawsamples: 458 files, the same in both modes but for
   System:FileCreateDate (no File::StatX for the host's Perl), as with
   13.64.
+
+## 13.66 to 13.71 (2026-12-26, ExifTool tag 13.71)
+
+Five releases at once (13.67 to 13.71; 13.68 is a production release and a
+security update). `upgrade_diff.py` found 64 subs changed, added or removed,
+all ported:
+
+| Perl | Sub | Change |
+|---|---|---|
+| exiftool | ScanDir | 4th argument, a lookup of the directories done (device:inode): "Skipping directory cycle" |
+| ExifTool.pm | DoProcessTIFF | no "TIFF" directory line in verbose mode when writing |
+| ExifTool.pm | DoneExtract | a `-userParam NAME#` tag takes the case of an existing tag's name |
+| ExifTool.pm | Exists | a dangling link exists when writing |
+| ExifTool.pm | GetValue | structure field (tagInfo ref) handled first; tag name looked up with `lc`, not a pattern; source values read for a Composite tag only (`IsComposite`), references skipped |
+| ExifTool.pm | ProcessBinaryData | verbose: `, offset 0x...` when the value offset is not the tag ID |
+| ExifTool.pm | ProcessJPEG | Xiaomi: `$marker` tested only when defined |
+| 7Z.pm | ReadFilesInfo | "Too many files in archive" above 100000; external attributes no longer die |
+| APP12.pm | ProcessDucky | verbose directory line |
+| Canon.pm | SetupVignettingCorr, ProcessVignettingCorr, WriteVignettingCorr (new) | lens correction curves of tag 0x4015: sets the Hook, Format and RawConv of the variable tags from the packet's layout |
+| Canon.pm | PrintLensID, ProcessCMT3 | spacing, a comment |
+| EXE.pm | ProcessEXE | with a REPRO debug entry (type 16), timestamps in hex outside the Time group (`ImageTypeRepro`) |
+| FujiFilm.pm, SigmaRaw.pm | WriteRAF, WriteX3F | `$$et{PATH}[0]` is JPEG while the embedded JPEG is written (github #546) |
+| Geolocation.pm | ReadDatabase | lists emptied before reading; default feature codes for a database without any |
+| Jpeg2000.pm | BrotliCompress, BrotliUncompress (new; BrotliWarn removed) | the Brotli calls in one place; without the modules, a jbrd payload is written, and any stored stream read, uncompressed |
+| Jpeg2000.pm | GetBits, ProcessJXL, ProcessJXLCodestream | removed (JXL.pm) |
+| Jpeg2000.pm | CreateNewBoxes | nothing to create when there is a jbrd box |
+| Jpeg2000.pm | ProcessJpeg2000Box | writes from memory when `IsWriting` (C2PA in a TIFF, github #542); jbrd: Exif/xml deferred to Finish_jbrd, "Out-of-place" warning, "JXL structural problem"; unchanged directories are copied; "Unexpected top-level 'colr' box"; "Error processing" instead of "Unrecognized" |
+| Jpeg2000.pm | ProcessBrotli | through BrotliUncompress/BrotliCompress; returns 0 on error; undef when nothing changed; "Uncompressed Brotli" |
+| Jpeg2000.pm | ProcessJP2 | with a jbrd box, the write directories of a JPEG, without ICC_Profile |
+| JXL.pm (new) | ProcessJXL, ProcessJXLCodestream | moved from Jpeg2000.pm; ProcessJXL scans ahead for a 'jbrd' box before the main image (`$$et{jbrdInfo}`); the codestream is read with GetBits/GetSel4, and has a VerboseDir |
+| JXL.pm (new) | GetBits, SetBits, SkipBits, GetSel4, SetSel4, CopyBits | bitstreams, least-significant bit first, with the 4-choice selectors of JPEG XL |
+| JXL.pm (new) | Process_jbrd | reads the 'jbrd' box: markers, APP/COM segments, intermarker and tail data (Brotli payload); new tag JPEGReconstructionData |
+| JXL.pm (new) | Finish_jbrd | rebuilds the JPEG from the Exif/xml/brob boxes and the jbrd segments, and reads it (ProcessJPEG) or edits it (WriteJPEG); deletes the jbrd box with `-JPEGReconstructionData=`, keeping EXIF, XMP and ICC |
+| JXL.pm (new) | Write_jbrd, WriteMetaBoxes | write the new jbrd box and the Exif/xml boxes, Brotli-compressed or not |
+| LNK.pm | ProcessItemID | "Bad 0xbeef extension length)" under 8 bytes |
+| M2TS.pm | ParsePID | more packets are read when no MPEG audio/video header is found (cpan #101580) |
+| M2TS.pm | ProcessM2TS | comments |
+| Microsoft.pm | ReadXtraValue | stops at a negative length |
+| Mini.pm | GetBits, SetBits | comments |
+| PLIST.pm | ExtractObject | "Deep recursion in PLIST" above 100 levels (`local $$plistInfo{Depth}`) |
+| Photoshop.pm | ProcessAnnotations (new) | Photoshop Notes (SF 850354b635) |
+| Photoshop.pm | ReadResource (new) | resource header: byte order from the signature, 8-byte size for `8B64` |
+| Photoshop.pm | ProcessLayersAndMask, ProcessLayers, ProcessDocumentData | use ReadResource; the first looks for the `Anno` block after the global layer mask |
+| QuickTime.pm | ParseAlternatives (new) | `altr` box, in verbose mode |
+| QuickTime.pm | ParseItemLocation | verbose field sizes and `idx=`; a single extent when the length size is 0 |
+| QuickTime.pm | IdentifyTrailers | stops at a trailer of length 0 (endless loop) |
+| Rawzor.pm | ProcessRWZ | original file size limited to 200000000; stricter check of the metadata header |
+| Real.pm | ProcessRealMeta | stops at an entry under 28 bytes |
+| WriteQuickTime.pl | GroupIDs (new) | IDs used in the `grpl` box |
+| WriteQuickTime.pl | WriteItemInfo | new item IDs avoid the groups' IDs (github #543); "Item ID too large for iref or iloc"; iloc length written on 4 bytes only when it is 4 |
+| WriteXMP.pl | WriteXMP | XMP outside its standard path (`%stdPath`, now a package variable) not edited with `StrictXMP`, else a warning (github #541) |
+| Writer.pl | AddUserDefinedTags | sets `IsComposite` on Composite tags |
+| Writer.pl | RemoveNewValuesForGroup | keeps a tag with `KeepWhenDeleteAll` (set by JXL.pm) |
+| Writer.pl | WriteDirectory | fixed indent of "[nothing changed in ...]" |
+| Writer.pl | WriteJPEG | Xiaomi: goes on after EOI without writing extra data (github #572) |
+
+With the dumps: Hasselblad.pm (maker notes; 3FR is now writable),
+XMP-dcterms and crs AILook, the `StrictXMP` option, new Nikon, Canon,
+CanonCustom, Panasonic, FujiFilm, Minolta and Sony tags.
+
+One difference is meant: a jbrd box whose end marker is lost (one flipped
+bit) sends Perl 13.71 into an endless loop that takes all the memory. The
+port stops there, with the module's own "Error parsing jbrd bitstream".
+
+Outside ExifTool's subs, found by the new cases and older than this release:
+
+- `SetNewValue`: the value set by a tag's DelCheck was dropped
+  (`-PreviewImage=` printed "Deleting" instead of "Writing");
+- `CanonEvInv` and `PentaxEvInv` warn of a value that is not a number;
+- IO::Uncompress::Brotli ignores what follows the end of the stream.
+
+New CLI cases: 95 (JPEG XL, 3FR, Photoshop notes, StrictXMP, dcterms,
+`-v2` offsets, directory loops...). `compare_cli.py` gives every case a
+`more/` folder, from scripts/cli_fixtures/ (docs/port/CLI.md).
+
+Oracles changed by 13.71 (tests/expected*): Canon1DmkIII.jpg
+(UsableShootingModes in letters), OOXML.docx (CreatedType and ModifiedType
+are new, its dates are in XMP-dcterms), SonyILCE9.arw (Shutter is now
+ShutterType); Hasselblad.jpg, JXL3.jxl, JXL4.jxl and QuickTime.avif are new
+in tests/images.
+
+Judges against the 13.71 release:
+
+- its suite: 117 scripts, 117 pass, 618/618 tests (13.66 had 116 and 611;
+  the new one is t/Hasselblad.t);
+- compare_images: 201 identical, 0 different;
+- compare_cli: cli_cases 212/212, options 201/201, program 121/121,
+  subs_a 86/86, subs_b 80/80, get_image_info 123/123, set_image_info
+  99/99, full modules 55/55;
+- `cargo test`: 246 passed, 0 failed (1 ignored);
+- not run: rawsamples and the parity report. No real 3FR file and no photo
+  of a Canon R camera with lens correction curves were at hand: these two
+  were judged on made files.

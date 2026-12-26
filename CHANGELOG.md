@@ -4,6 +4,19 @@ All notable changes to `exiftool-rs` are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- The port follows ExifTool 13.71 (from 13.66): every change of ExifTool 13.67 to 13.71,
+  the security update of 13.68 included (docs/port/UPGRADING.md lists the 64 subs). New:
+  JPEG XL files made from a JPEG (`jbrd` box) read and written, their JPEG kept restorable,
+  or the box deleted with `-JPEGReconstructionData=`; Hasselblad maker notes, 3FR files
+  written; Photoshop notes; XMP-dcterms:Provenance and Camera Raw AILook tags; lens
+  correction curves of Canon R-series cameras, FocusPosition of Panasonic RW2 files,
+  new Nikon, FujiFilm, Minolta and Sony tags; the `StrictXMP` option; directory loops
+  skipped with `-r`; `-v2` shows the offset of values in binary data. Fixed with them:
+  HDR AVIF images shown wrong by Safari after a write, C2PA lost when writing a TIFF,
+  Xiaomi HEIC files that grew at each write, hangs and memory use on corrupt files.
+
 ### Added
 
 - `ExifTool::write_info` sets the dates of the file itself, `FileModifyDate` and (on Windows)
@@ -23,6 +36,9 @@ All notable changes to `exiftool-rs` are documented here.
   the format to use.
 - On Windows, FileName was the whole path and Directory `.` for a path with backslashes:
   File::Basename now follows its MSWin32 rules there (`\` and `:` separate too), as in Perl.
+- A JPEG XL file whose `jbrd` box is damaged no longer takes all the memory (ExifTool 13.71
+  does).
+- Deleting a preview (`-PreviewImage=`) is reported as ExifTool reports it.
 
 ## [1.2.0] - 2026-12-25
 
