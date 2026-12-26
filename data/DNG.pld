@@ -28,7 +28,7 @@ FixOffsets$$valuePtr -= 210 if $tagID >= 0x1303ProcessProc'Image::ExifTool::M
 WriteGroupExifIFD! 	Binary	Condition$$valPt =~ /^HDRP[\x02\x03]/Formatundef
 MakerNotesNameMakerNoteGoogleNotIFDSubDirectory" TagTable)Image::ExifTool::Google::HDRPlusMakerNoteWritableundef
 WriteGroupExifIFD# Binary	Condition$$self{Make} eq "Hasselblad"Formatundef
-MakerNotesNameMakerNoteHasselbladSubDirectory$ Base 	ByteOrderUnknownStart	$valuePtrTagTableImage::ExifTool::Unknown::MainWritableundef
+MakerNotesNameMakerNoteHasselbladSubDirectory$ Base 	ByteOrderUnknownStart	$valuePtrTagTable!Image::ExifTool::Hasselblad::MainWritableundef
 WriteGroupExifIFD% Binary	Condition'$$valPt =~ /^(Hewlett-Packard|Vivitar)/Formatundef
 MakerNotesNameMakerNoteHPSubDirectory& 	ByteOrderUnknownProcessProc+Image::ExifTool::MakerNotes::ProcessUnknownTagTableImage::ExifTool::HP::MainWritableundef
 WriteGroupExifIFD' 	Binary	Condition$$valPt =~ /^610[\0-\4]/Formatundef
