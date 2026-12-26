@@ -460,3 +460,24 @@ ko	update_page	다운로드
 ko	update_downloading	버전 {version} 다운로드 중…
 ko	update_failed	업데이트에 실패했습니다. 변경된 것은 없습니다:
 ko	update_save_first	먼저 변경 사항을 저장하세요.
+en	date_format	Write the date as {format}
+fr	date_format	Écrivez la date sous la forme {format}
+de	date_format	Datum als {format} eingeben
+es	date_format	Escriba la fecha como {format}
+it	date_format	Scrivere la data come {format}
+pt	date_format	Escreva a data como {format}
+nl	date_format	Schrijf de datum als {format}
+pl	date_format	Wpisz datę jako {format}
+cs	date_format	Zadejte datum jako {format}
+sk	date_format	Zadajte dátum ako {format}
+sv	date_format	Skriv datumet som {format}
+fi	date_format	Kirjoita päiväys muodossa {format}
+ru	date_format	Введите дату в виде {format}
+tr	date_format	Tarihi {format} biçiminde yazın
+ar	date_format	اكتب التاريخ بالصيغة {format}
+hi	date_format	तारीख {format} के रूप में लिखें
+bn	date_format	তারিখ {format} আকারে লিখুন
+ja	date_format	日付は {format} の形式で入力してください
+ko	date_format	날짜를 {format} 형식으로 입력하세요
+zh	date_format	请按 {format} 格式输入日期
+zh_tw	date_format	請以 {format} 格式輸入日期
