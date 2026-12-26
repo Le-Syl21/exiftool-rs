@@ -2,7 +2,7 @@
 //! Time::Local, POSIX (the functions ExifTool calls), Scalar::Util...
 //!
 //! These are perl's own library, not ExifTool's; each follows its perl
-//! implementation on Unix.
+//! implementation on Unix (File::Basename its Windows one too).
 
 use crate::interp::eval::{die, ER};
 use crate::interp::{Interp, Want};
@@ -16,25 +16,37 @@ fn ret(v: impl Into<Value>) -> ER<Vec<Value>> {
     Ok(vec![v.into()])
 }
 
-/// File::Basename's `_strip_trailing_sep`: `s{(.)/*\z}{$1}s`.
-fn strip_trailing_sep(p: &mut Vec<u8>) {
-    while p.len() > 1 && p.last() == Some(&b'/') {
-        p.pop();
-    }
+/// File::Basename's `$Fileparse_fstype`, from `$^O`: is it MSWin32, or Unix?
+const MSWIN32: bool = cfg!(windows);
+
+/// File::Basename's `_strip_trailing_sep`: `s{(.)/*\z}{$1}s`, and on
+/// Windows `s/([^:])[\\\/]*\z/$1/` (`C:\` keeps its separator).
+fn strip_trailing_sep(p: &mut Vec<u8>, win: bool) {
+    let is_sep = |b: u8| b == b'/' || (win && b == b'\\');
+    let end = p.iter().rposition(|&b| !is_sep(b)).map_or(0, |i| i + 1);
+    let kept = if end == 0 || (win && p[end - 1] == b':') { end + 1 } else { end };
+    p.truncate(kept);
 }
 
 /// `fileparse($path, @suffixes)` → (basename, dirpath, suffix).
-fn fileparse(path: &[u8], suffixes: &[Vec<u8>], regex_suffixes: bool) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
-    let (dir, base) = match path.iter().rposition(|&b| b == b'/') {
-        Some(p) => (path[..=p].to_vec(), path[p + 1..].to_vec()),
-        None => (b"./".to_vec(), path.to_vec()),
-    };
+fn fileparse(path: &[u8], suffixes: &[Vec<u8>], regex_suffixes: bool, win: bool) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+    let split = path.iter().rposition(|&b| b == b'/' || (win && (b == b'\\' || b == b':')));
+    let (dir, base) = path.split_at(split.map_or(0, |p| p + 1));
+    let (mut dir, base) = (dir.to_vec(), base.to_vec());
+    if win {
+        // $dirpath .= '.\\' unless $dirpath =~ /[\\\/]\z/;
+        if !matches!(dir.last(), Some(b'/' | b'\\')) {
+            dir.extend_from_slice(b".\\");
+        }
+    } else if dir.is_empty() {
+        dir = b"./".to_vec();
+    }
     let mut base = base;
     let mut tail = Vec::new();
     for s in suffixes {
         // Each suffix is a pattern anchored at the end: ($sfx)$
         let pat = if regex_suffixes { s.clone() } else { crate::perl::regex::quotemeta(s) };
-        let mut p = b"(".to_vec();
+        let mut p = if win { b"(?i)(".to_vec() } else { b"(".to_vec() };
         p.extend_from_slice(&pat);
         p.extend_from_slice(b")$");
         if let Ok(re) = crate::perl::regex::compile(&p, "s") {
@@ -49,21 +61,21 @@ fn fileparse(path: &[u8], suffixes: &[Vec<u8>], regex_suffixes: bool) -> (Vec<u8
     (base, dir, tail)
 }
 
-fn dirname(path: &[u8]) -> Vec<u8> {
-    let (base, mut dir, _) = fileparse(path, &[], false);
-    strip_trailing_sep(&mut dir);
+fn dirname(path: &[u8], win: bool) -> Vec<u8> {
+    let (base, mut dir, _) = fileparse(path, &[], false, win);
+    strip_trailing_sep(&mut dir, win);
     if base.is_empty() {
-        let (_, mut d2, _) = fileparse(&dir, &[], false);
-        strip_trailing_sep(&mut d2);
+        let (_, mut d2, _) = fileparse(&dir, &[], false, win);
+        strip_trailing_sep(&mut d2, win);
         return d2;
     }
     dir
 }
 
-fn basename(path: &[u8], suffixes: &[Vec<u8>]) -> Vec<u8> {
+fn basename(path: &[u8], suffixes: &[Vec<u8>], win: bool) -> Vec<u8> {
     let mut p = path.to_vec();
-    strip_trailing_sep(&mut p);
-    let (mut base, dir, sfx) = fileparse(&p, suffixes, false);
+    strip_trailing_sep(&mut p, win);
+    let (mut base, dir, sfx) = fileparse(&p, suffixes, false, win);
     if !sfx.is_empty() && base.is_empty() {
         base = sfx;
     }
@@ -191,14 +203,14 @@ pub fn register(it: &mut Interp) {
     it.define_native("overload::Method", |_, _, _| ret(Value::Undef));
     it.define_native("overload::Overloaded", |_, _, _| ret(Value::from(false)));
     it.define_native("overload::StrVal", |_, a, _| ret(Value::str(&arg(&a, 0).to_string())));
-    it.define_native("File::Basename::dirname", |_, a, _| ret(Value::bytes(dirname(&arg(&a, 0).to_bytes()))));
+    it.define_native("File::Basename::dirname", |_, a, _| ret(Value::bytes(dirname(&arg(&a, 0).to_bytes(), MSWIN32))));
     it.define_native("File::Basename::basename", |_, a, _| {
         let sfx: Vec<Vec<u8>> = a.iter().skip(1).map(|v| v.to_bytes().to_vec()).collect();
-        ret(Value::bytes(basename(&arg(&a, 0).to_bytes(), &sfx)))
+        ret(Value::bytes(basename(&arg(&a, 0).to_bytes(), &sfx, MSWIN32)))
     });
     it.define_native("File::Basename::fileparse", |_, a, want| {
         let sfx: Vec<Vec<u8>> = a.iter().skip(1).map(|v| v.to_bytes().to_vec()).collect();
-        let (b, d, s) = fileparse(&arg(&a, 0).to_bytes(), &sfx, true);
+        let (b, d, s) = fileparse(&arg(&a, 0).to_bytes(), &sfx, true, MSWIN32);
         if want == Want::List {
             Ok(vec![Value::bytes(b), Value::bytes(d), Value::bytes(s)])
         } else {
@@ -556,4 +568,61 @@ fn timelocal_value(a: &[Value], check: bool) -> ER<f64> {
         loc_t -= dst_off;
     }
     Ok(loc_t)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn windows_paths_are_split_as_perl_splits_them() {
+        // path, dirname, basename: as File::Basename 2.86 gives them after
+        // fileparse_set_fstype('MSWin32')
+        for (path, dir, base) in [
+            ("C:\\Users\\me\\a.jpg", "C:\\Users\\me", "a.jpg"),
+            ("C:/Users/me/a.jpg", "C:/Users/me", "a.jpg"),
+            ("C:\\Users/me\\a.jpg", "C:\\Users/me", "a.jpg"),
+            ("a.jpg", ".", "a.jpg"),
+            ("dir\\a.jpg", "dir", "a.jpg"),
+            ("C:\\a.jpg", "C:\\", "a.jpg"),
+            ("C:a.jpg", "C:.", "a.jpg"),
+            ("C:\\", "C:\\", "C:\\"),
+            ("C:\\\\", "C:\\", "C:\\"),
+            ("C:", "C:.", "C:.\\"),
+            ("dir\\", ".", "dir"),
+            ("dir\\sub\\\\", "dir", "sub"),
+            ("\\", "\\", "\\"),
+            ("\\\\", "\\", "\\"),
+            ("\\\\srv\\share\\a.jpg", "\\\\srv\\share", "a.jpg"),
+            ("\\\\?\\C:\\d\\a.jpg", "\\\\?\\C:\\d", "a.jpg"),
+            ("/a.jpg", "/", "a.jpg"),
+            ("", ".", ".\\"),
+            (".", ".", "."),
+            ("..\\a.jpg", "..", "a.jpg"),
+            ("C:\\d\\\\a.jpg", "C:\\d", "a.jpg"),
+        ] {
+            assert_eq!(String::from_utf8_lossy(&dirname(path.as_bytes(), true)), dir, "dirname {path:?}");
+            assert_eq!(String::from_utf8_lossy(&basename(path.as_bytes(), &[], true)), base, "basename {path:?}");
+        }
+        // (a suffix is matched whatever its case)
+        let (base, dir, suffix) = fileparse(br"C:\d\A.JPG", &[br"\.jpg".to_vec()], true, true);
+        assert_eq!((&base[..], &dir[..], &suffix[..]), (&b"A"[..], &br"C:\d\"[..], &b".JPG"[..]));
+    }
+
+    #[test]
+    fn unix_paths_are_split_at_slashes_only() {
+        for (path, dir, base) in [
+            ("/foo/bar/baz.txt", "/foo/bar", "baz.txt"),
+            ("/foo/bar/", "/foo", "bar"),
+            ("foo/", ".", "foo"),
+            ("/", "/", "/"),
+            ("//", "/", "/"),
+            ("a.jpg", ".", "a.jpg"),
+            ("", ".", "./"),
+            (r"d\a:b.jpg", ".", r"d\a:b.jpg"),
+        ] {
+            assert_eq!(String::from_utf8_lossy(&dirname(path.as_bytes(), false)), dir, "dirname {path:?}");
+            assert_eq!(String::from_utf8_lossy(&basename(path.as_bytes(), &[], false)), base, "basename {path:?}");
+        }
+    }
 }
