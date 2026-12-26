@@ -88,3 +88,33 @@ W|-csv=csv_in.csv --XMP-dc:Title -overwrite_original images/Canon.jpg
 W|-json=json_in.json -v -overwrite_original images/Nikon.jpg
 W|-json=json_in.json -Subject -overwrite_original images/Nikon.jpg
 W|-json=json_in.json -overwrite_original images/Canon.jpg
+
+# --- ExifTool 13.67 to 13.71: XMP in non-standard locations (StrictXMP),
+# XMP-dcterms, 3FR and Hasselblad files, item IDs of entity groups, the
+# path of the JPEG in RAF and X3F files, a link to no file
+W|-XMP:Title=x images/ExifTool.jpg
+W|-api StrictXMP=0 -XMP:Title=x images/ExifTool.jpg
+W|-api StrictXMP=0 -XMP:Title=x -v3 images/ExifTool.jpg
+W|-XMP:all= images/ExifTool.jpg
+W|-XMP-dcterms:Provenance=here -overwrite_original images/XMP.jpg
+W|-XMP:Provenance=here -XMP-dcterms:CreateDate=2026:01:02 -v2 images/XMP.xmp
+W|-Artist=x -XMP:Title=y more/Hasselblad.3fr
+W|-Artist=x -v3 -overwrite_original more/Hasselblad.3fr
+W|-tagsFromFile images/Canon.jpg -all:all more/Hasselblad.3fr
+W|-Hasselblad:WhiteBalance=Shade -v3 images/Hasselblad.jpg
+W|-SensorCode=7 -CoatingCode=1 images/Hasselblad.jpg
+W|-tagsFromFile images/Hasselblad.jpg -all:all -unsafe -MakerNotes images/Writer.jpg
+W|-Artist=x images/QuickTime.avif
+W|-Artist=x -XMP:Title=y -v3 images/QuickTime.avif
+W|-XMP:Title=y -api Compress=1 images/QuickTime.avif
+W|-Artist=x -XMP:Title=y -v2 images/QuickTime.heic
+W|-XMP:Title=x -v3 images/FujiFilm.raf
+W|-Artist=x -XMP:Title=x images/FujiFilm.raf
+W|-XMP:Title=x -v3 images/SigmaDP2.x3f
+W|-VignettingCorrVersion=5 more/curves.jpg
+W|-Canon:DistortionCorrParams='1 2 3 4 5 6 7 8 9 10 11 12' -v2 more/curves.jpg
+W|-XMP:Title=x -v2 more/notes.psd
+W|-Artist=x -o loop/dangling.jpg images/Canon.jpg
+W|-FileName=loop/dangling.jpg images/Canon.jpg
+W|-all= -v3 -tagsFromFile @ -Artist images/Canon.jpg
+W|-Image:all= -v2 images/PNG.png

@@ -122,6 +122,17 @@ def prepare(dir):
     # the 7z archives of the second judge set (copied: a symbolic link would
     # lead nowhere in the container of its reference Perl)
     shutil.copytree(os.path.join(full_modules, "7z"), os.path.join(dir, "7z"), copy_function=shutil.copy2)
+    # small files made for what t/images has no example of: Photoshop notes, a
+    # PE file with a REPRO entry, the lens correction curves of a Canon EOS R6
+    shutil.copytree(os.path.join(here, "scripts", "cli_fixtures"), os.path.join(dir, "more"), copy_function=shutil.copy2)
+    # a 3FR file (a TIFF file by another name), directories that contain
+    # themselves through links, and a link to no file
+    shutil.copy2(os.path.join(dir, "images", "ExifTool.tif"), os.path.join(dir, "more", "Hasselblad.3fr"))
+    os.makedirs(os.path.join(dir, "loop", "sub"))
+    shutil.copy2(os.path.join(dir, "images", "Canon.jpg"), os.path.join(dir, "loop"))
+    shutil.copy2(os.path.join(dir, "images", "Nikon.jpg"), os.path.join(dir, "loop", "sub"))
+    os.symlink("..", os.path.join(dir, "loop", "sub", "up"))
+    os.symlink("nowhere.jpg", os.path.join(dir, "loop", "dangling.jpg"))
     with open(os.path.join(dir, "csv_in.csv"), "w") as f:
         f.write(CSV_IN)
     with open(os.path.join(dir, "json_in.json"), "w") as f:

@@ -125,3 +125,27 @@ R|-X -l -H -api SaveBin=1 t/images/Nikon.jpg
 R|-h -X t/images/Canon.jpg
 R|-j -G -struct t/images/XMP3.xmp t/images/XMP2.xmp
 R|-f -G -XYZ -Model t/images/Canon.jpg
+
+# --- ExifTool 13.67 to 13.71: Hasselblad maker notes, lens correction
+# curves, Photoshop notes, REPRO timestamps, entity groups, -v2 value
+# offsets (more/ holds the files of scripts/cli_fixtures)
+R|-a -u -G1 -s t/images/Hasselblad.jpg
+R|-v3 t/images/Hasselblad.jpg
+R|-listx -Hasselblad:all
+R|-list -XMP-dcterms:all
+R|-a -G1 -s -n more/curves.jpg
+R|-v3 more/curves.jpg
+R|-Photoshop:all -G1 -s more/notes.psd
+R|-j -struct -NoteTypes -NoteTexts -NoteDates -d %Y more/notes.psd
+R|-charset photoshop=MacRoman -NoteAuthors -NoteTexts more/notes.psd
+R|-v3 more/notes.psd
+R|-G1:2 -s -a more/repro.exe
+R|-v2 more/repro.exe
+R|-v1 t/images/QuickTime.avif
+R|-v3 t/images/QuickTime.avif
+R|-v2 t/images/QuickTime.heic
+R|-v2 t/images/Nikon.nef
+R|-v2 -u t/images/CanonRaw.cr3
+R|-v2 t/images/Photoshop.psd
+R|-v3 t/images/Panasonic.rw2
+R|-v2 t/images/GE.jpg
