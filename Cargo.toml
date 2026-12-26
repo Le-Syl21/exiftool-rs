@@ -1,6 +1,6 @@
 [package]
 name = "exiftool-rs"
-version = "1.1.1"
+version = "1.2.0"
 edition = "2021"
 description = "Read, write, and edit metadata in every format ExifTool handles — a faithful Rust port of Perl ExifTool 13.66, its own Perl engine running ExifTool's code, with a CLI, a GUI and a Rust API"
 # As the port declares: ExifTool itself is free software under the same terms
@@ -86,6 +86,9 @@ eframe = { version = "0.38", optional = true, default-features = false, features
 egui = { version = "0.38", optional = true }
 image = { version = "0.25", optional = true, default-features = false, features = ["jpeg", "png", "gif", "bmp", "tiff", "webp"] }
 rfd = { version = "0.18", optional = true }
+# The About window offers the latest release: background check, SHA-256
+# check, replacement and restart
+app-update = { version = "0.1", optional = true }
 noto-fonts-dl = { version = "0.2.0", optional = true, features = ["ar", "bn", "egui", "hi", "ja", "ko", "zh", "zh_tw", "zsye", "zsym2"] }
 
 # The binaries' global allocator (exiftool-rs, exiftool-rs-gui and the
@@ -133,7 +136,7 @@ default = ["extra-writers", "rusty-alloc"]
 extra-writers = []
 rusty-alloc = ["dep:rusty_alloc-api"]
 # The GUI, exiftool-rs-gui (none of its dependencies in the default build)
-gui = ["eframe", "egui", "image", "rfd", "noto-fonts-dl"]
+gui = ["app-update", "eframe", "egui", "image", "rfd", "noto-fonts-dl"]
 # The Windows icon/version resource in the executables (build.rs)
 win-icon = ["winres"]
 # Lets the `egui-mcp` server attach to a running GUI, to drive and screenshot

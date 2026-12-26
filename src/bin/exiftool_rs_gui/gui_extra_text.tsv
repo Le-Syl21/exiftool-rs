@@ -334,3 +334,213 @@ ko	preview	미리보기
 ko	no_preview	미리보기 없음
 ko	loading	불러오는 중…
 ko	close	닫기
+en	update_checking	Looking for a newer version…
+en	update_none	This is the latest version.
+en	update_check_failed	GitHub does not answer: no way to know whether there is a newer version.
+en	update_out	Version {version} is out
+en	update_install	Update and restart
+en	update_notes	What's new
+en	update_page	Download it
+en	update_downloading	Downloading version {version}…
+en	update_failed	The update did not go through, nothing was changed:
+en	update_save_first	Save your changes first.
+fr	update_checking	Recherche d'une nouvelle version…
+fr	update_none	C'est la dernière version.
+fr	update_check_failed	GitHub ne répond pas : impossible de savoir s'il existe une version plus récente.
+fr	update_out	La version {version} est sortie
+fr	update_install	Mettre à jour et redémarrer
+fr	update_notes	Nouveautés
+fr	update_page	La télécharger
+fr	update_downloading	Téléchargement de la version {version}…
+fr	update_failed	La mise à jour a échoué, rien n'a été modifié :
+fr	update_save_first	Enregistrez d'abord vos modifications.
+es	update_checking	Buscando una versión más reciente…
+es	update_none	Esta es la última versión.
+es	update_check_failed	GitHub no responde: no se sabe si hay una versión más reciente.
+es	update_out	Ha salido la versión {version}
+es	update_install	Actualizar y reiniciar
+es	update_notes	Novedades
+es	update_page	Descargarla
+es	update_downloading	Descargando la versión {version}…
+es	update_failed	La actualización ha fallado, no se ha cambiado nada:
+es	update_save_first	Guarda antes tus cambios.
+pt	update_checking	Procurando uma versão mais recente…
+pt	update_none	Esta é a versão mais recente.
+pt	update_check_failed	O GitHub não responde: não é possível saber se há uma versão mais recente.
+pt	update_out	A versão {version} foi lançada
+pt	update_install	Atualizar e reiniciar
+pt	update_notes	Novidades
+pt	update_page	Baixar
+pt	update_downloading	Baixando a versão {version}…
+pt	update_failed	A atualização falhou, nada foi alterado:
+pt	update_save_first	Salve primeiro as suas alterações.
+it	update_checking	Ricerca di una versione più recente…
+it	update_none	Questa è l'ultima versione.
+it	update_check_failed	GitHub non risponde: impossibile sapere se esiste una versione più recente.
+it	update_out	È uscita la versione {version}
+it	update_install	Aggiorna e riavvia
+it	update_notes	Novità
+it	update_page	Scaricala
+it	update_downloading	Download della versione {version}…
+it	update_failed	L'aggiornamento non è riuscito, nulla è stato modificato:
+it	update_save_first	Salva prima le modifiche.
+de	update_checking	Suche nach einer neueren Version…
+de	update_none	Dies ist die neueste Version.
+de	update_check_failed	GitHub antwortet nicht: Es ist nicht bekannt, ob es eine neuere Version gibt.
+de	update_out	Version {version} ist da
+de	update_install	Aktualisieren und neu starten
+de	update_notes	Was ist neu
+de	update_page	Herunterladen
+de	update_downloading	Version {version} wird heruntergeladen…
+de	update_failed	Die Aktualisierung ist fehlgeschlagen, nichts wurde geändert:
+de	update_save_first	Speichern Sie zuerst Ihre Änderungen.
+nl	update_checking	Zoeken naar een nieuwere versie…
+nl	update_none	Dit is de nieuwste versie.
+nl	update_check_failed	GitHub antwoordt niet: het is niet bekend of er een nieuwere versie is.
+nl	update_out	Versie {version} is uit
+nl	update_install	Bijwerken en herstarten
+nl	update_notes	Wat is er nieuw
+nl	update_page	Downloaden
+nl	update_downloading	Versie {version} wordt gedownload…
+nl	update_failed	De update is mislukt, er is niets gewijzigd:
+nl	update_save_first	Sla eerst uw wijzigingen op.
+sv	update_checking	Söker efter en nyare version…
+sv	update_none	Det här är den senaste versionen.
+sv	update_check_failed	GitHub svarar inte: det går inte att veta om det finns en nyare version.
+sv	update_out	Version {version} är ute
+sv	update_install	Uppdatera och starta om
+sv	update_notes	Nyheter
+sv	update_page	Ladda ner den
+sv	update_downloading	Laddar ner version {version}…
+sv	update_failed	Uppdateringen misslyckades, inget ändrades:
+sv	update_save_first	Spara dina ändringar först.
+fi	update_checking	Etsitään uudempaa versiota…
+fi	update_none	Tämä on uusin versio.
+fi	update_check_failed	GitHub ei vastaa: ei tiedetä, onko uudempaa versiota.
+fi	update_out	Versio {version} on julkaistu
+fi	update_install	Päivitä ja käynnistä uudelleen
+fi	update_notes	Mitä uutta
+fi	update_page	Lataa se
+fi	update_downloading	Ladataan versiota {version}…
+fi	update_failed	Päivitys epäonnistui, mitään ei muutettu:
+fi	update_save_first	Tallenna ensin muutoksesi.
+pl	update_checking	Szukanie nowszej wersji…
+pl	update_none	To jest najnowsza wersja.
+pl	update_check_failed	GitHub nie odpowiada: nie wiadomo, czy jest nowsza wersja.
+pl	update_out	Jest już wersja {version}
+pl	update_install	Zaktualizuj i uruchom ponownie
+pl	update_notes	Co nowego
+pl	update_page	Pobierz
+pl	update_downloading	Pobieranie wersji {version}…
+pl	update_failed	Aktualizacja nie powiodła się, nic nie zostało zmienione:
+pl	update_save_first	Najpierw zapisz zmiany.
+cs	update_checking	Hledá se novější verze…
+cs	update_none	Toto je nejnovější verze.
+cs	update_check_failed	GitHub neodpovídá: nelze zjistit, zda existuje novější verze.
+cs	update_out	Vyšla verze {version}
+cs	update_install	Aktualizovat a restartovat
+cs	update_notes	Co je nového
+cs	update_page	Stáhnout
+cs	update_downloading	Stahuje se verze {version}…
+cs	update_failed	Aktualizace se nezdařila, nic se nezměnilo:
+cs	update_save_first	Nejprve uložte své změny.
+sk	update_checking	Hľadá sa novšia verzia…
+sk	update_none	Toto je najnovšia verzia.
+sk	update_check_failed	GitHub neodpovedá: nedá sa zistiť, či existuje novšia verzia.
+sk	update_out	Vyšla verzia {version}
+sk	update_install	Aktualizovať a reštartovať
+sk	update_notes	Čo je nové
+sk	update_page	Stiahnuť
+sk	update_downloading	Sťahuje sa verzia {version}…
+sk	update_failed	Aktualizácia zlyhala, nič sa nezmenilo:
+sk	update_save_first	Najprv uložte svoje zmeny.
+tr	update_checking	Daha yeni bir sürüm aranıyor…
+tr	update_none	Bu en son sürüm.
+tr	update_check_failed	GitHub yanıt vermiyor: daha yeni bir sürüm olup olmadığı bilinmiyor.
+tr	update_out	{version} sürümü çıktı
+tr	update_install	Güncelle ve yeniden başlat
+tr	update_notes	Yenilikler
+tr	update_page	İndir
+tr	update_downloading	{version} sürümü indiriliyor…
+tr	update_failed	Güncelleme başarısız oldu, hiçbir şey değişmedi:
+tr	update_save_first	Önce değişikliklerinizi kaydedin.
+ru	update_checking	Поиск новой версии…
+ru	update_none	Это последняя версия.
+ru	update_check_failed	GitHub не отвечает: неизвестно, есть ли более новая версия.
+ru	update_out	Вышла версия {version}
+ru	update_install	Обновить и перезапустить
+ru	update_notes	Что нового
+ru	update_page	Скачать
+ru	update_downloading	Загрузка версии {version}…
+ru	update_failed	Не удалось обновить, ничего не изменено:
+ru	update_save_first	Сначала сохраните изменения.
+ar	update_checking	جارٍ البحث عن إصدار أحدث…
+ar	update_none	هذا هو أحدث إصدار.
+ar	update_check_failed	لا يستجيب GitHub: لا يمكن معرفة ما إذا كان هناك إصدار أحدث.
+ar	update_out	صدر الإصدار {version}
+ar	update_install	تحديث وإعادة التشغيل
+ar	update_notes	ما الجديد
+ar	update_page	تنزيله
+ar	update_downloading	جارٍ تنزيل الإصدار {version}…
+ar	update_failed	فشل التحديث، ولم يتغير شيء:
+ar	update_save_first	احفظ تغييراتك أولاً.
+hi	update_checking	नया संस्करण खोजा जा रहा है…
+hi	update_none	यह नवीनतम संस्करण है।
+hi	update_check_failed	GitHub उत्तर नहीं दे रहा: पता नहीं कि नया संस्करण है या नहीं।
+hi	update_out	संस्करण {version} आ गया है
+hi	update_install	अपडेट करें और पुनः आरंभ करें
+hi	update_notes	नया क्या है
+hi	update_page	डाउनलोड करें
+hi	update_downloading	संस्करण {version} डाउनलोड हो रहा है…
+hi	update_failed	अपडेट विफल रहा, कुछ भी नहीं बदला:
+hi	update_save_first	पहले अपने बदलाव सहेजें।
+bn	update_checking	নতুন সংস্করণ খোঁজা হচ্ছে…
+bn	update_none	এটি সর্বশেষ সংস্করণ।
+bn	update_check_failed	GitHub সাড়া দিচ্ছে না: নতুন সংস্করণ আছে কি না জানা যাচ্ছে না।
+bn	update_out	সংস্করণ {version} প্রকাশিত হয়েছে
+bn	update_install	আপডেট করে পুনরায় চালু করুন
+bn	update_notes	নতুন কী আছে
+bn	update_page	ডাউনলোড করুন
+bn	update_downloading	সংস্করণ {version} ডাউনলোড হচ্ছে…
+bn	update_failed	আপডেট ব্যর্থ হয়েছে, কিছুই বদলায়নি:
+bn	update_save_first	আগে আপনার পরিবর্তন সংরক্ষণ করুন।
+zh	update_checking	正在查找新版本…
+zh	update_none	这是最新版本。
+zh	update_check_failed	GitHub 没有响应：无法得知是否有新版本。
+zh	update_out	版本 {version} 已发布
+zh	update_install	更新并重新启动
+zh	update_notes	新功能
+zh	update_page	下载
+zh	update_downloading	正在下载版本 {version}…
+zh	update_failed	更新失败，未做任何更改：
+zh	update_save_first	请先保存您的更改。
+zh_tw	update_checking	正在尋找新版本…
+zh_tw	update_none	這是最新版本。
+zh_tw	update_check_failed	GitHub 沒有回應：無法得知是否有新版本。
+zh_tw	update_out	版本 {version} 已發布
+zh_tw	update_install	更新並重新啟動
+zh_tw	update_notes	新功能
+zh_tw	update_page	下載
+zh_tw	update_downloading	正在下載版本 {version}…
+zh_tw	update_failed	更新失敗，未做任何變更：
+zh_tw	update_save_first	請先儲存您的變更。
+ja	update_checking	新しいバージョンを探しています…
+ja	update_none	最新バージョンです。
+ja	update_check_failed	GitHub が応答しないため、新しいバージョンがあるか分かりません。
+ja	update_out	バージョン {version} が公開されました
+ja	update_install	更新して再起動
+ja	update_notes	新機能
+ja	update_page	ダウンロード
+ja	update_downloading	バージョン {version} をダウンロード中…
+ja	update_failed	更新に失敗しました。何も変更されていません：
+ja	update_save_first	先に変更を保存してください。
+ko	update_checking	새 버전을 찾는 중…
+ko	update_none	최신 버전입니다.
+ko	update_check_failed	GitHub가 응답하지 않아 새 버전이 있는지 알 수 없습니다.
+ko	update_out	버전 {version}이(가) 나왔습니다
+ko	update_install	업데이트하고 다시 시작
+ko	update_notes	새로운 기능
+ko	update_page	다운로드
+ko	update_downloading	버전 {version} 다운로드 중…
+ko	update_failed	업데이트에 실패했습니다. 변경된 것은 없습니다:
+ko	update_save_first	먼저 변경 사항을 저장하세요.

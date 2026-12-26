@@ -17,6 +17,14 @@ All notable changes to `exiftool-rs` are documented here.
 - On Windows, FileName was the whole path and Directory `.` for a path with backslashes:
   File::Basename now follows its MSWin32 rules there (`\` and `:` separate too), as in Perl.
 
+## [1.2.0] - 2026-12-25
+
+### Added
+
+- GUI only: the window offers the newer version. When a release is out, the About button says
+  so; one click downloads it, checks it against the SHA-256 GitHub gives, installs it and
+  restarts, never over edits that are not saved. In the 21 languages.
+
 ## [1.1.1] - 2026-12-19
 
 ### Changed

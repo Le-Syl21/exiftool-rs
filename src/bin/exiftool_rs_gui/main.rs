@@ -28,6 +28,8 @@ mod preview;
 mod settings;
 #[cfg(feature = "gui")]
 mod theme;
+#[cfg(feature = "gui")]
+mod update;
 
 #[cfg(feature = "gui")]
 fn main() {
@@ -85,7 +87,11 @@ fn main() {
     let _ = eframe::run_native(
         "exiftool-rs",
         options,
-        Box::new(move |_cc| Ok(Box::new(App::new(initial_path, forced_lang)))),
+        Box::new(move |cc| {
+            let mut app = App::new(initial_path, forced_lang);
+            app.updater = Some(update::start(&cc.egui_ctx));
+            Ok(Box::new(app))
+        }),
     );
 }
 
@@ -146,6 +152,10 @@ struct App {
     icon_texture: Option<egui::TextureHandle>,
     /// Show About dialog
     show_about: bool,
+    /// Looks for a newer release (none in the tests: they stay off the net)
+    updater: Option<app_update::Updater>,
+    /// The new version was started, once: this one closes
+    restarted: bool,
     /// Pending edits: (tag_name, new_value)
     pending_edits: Vec<(String, String)>,
     /// Edit popup state
@@ -232,6 +242,8 @@ impl App {
             groups: Vec::new(),
             icon_texture: None,
             show_about: false,
+            updater: None,
+            restarted: false,
             pending_edits: Vec::new(),
             editing: None,
             lang,
@@ -768,7 +780,11 @@ impl App {
             self.save_settings();
         }
 
-        if ui.button(self.text("about")).clicked() {
+        let about = match self.updater.as_ref().and_then(|u| u.state().release().cloned()) {
+            Some(release) => RichText::new(self.text("update_out").replace("{version}", &release.version)).strong(),
+            None => RichText::new(self.text("about")),
+        };
+        if ui.button(about).clicked() {
             self.show_about = true;
         }
         });
@@ -1289,8 +1305,11 @@ impl App {
                 ui.add_space(4.0);
                 ui.hyperlink_to("GitHub", "https://github.com/Le-Syl21/exiftool-rs");
                 ui.add_space(4.0);
-                ui.hyperlink_to("Discord — community & support", "https://discord.gg/T37DYHmt2j");
+                ui.hyperlink_to("Discord — community & support", "https://discord.gg/G7RY8dBCFz");
                 ui.add_space(8.0);
+                ui.separator();
+                self.update_offer(ui, pal);
+                ui.separator();
                 ui.label(
                     RichText::new("Sylvain (project creator) + Claude (implementation)")
                         .small()
@@ -1414,6 +1433,7 @@ impl App {
         }
         self.previews.trim(&self.files, self.current, &visible);
         self.previews.request(&ctx, current.as_deref(), &visible);
+        self.restart_when_updated(&ctx);
     }
 }
 
@@ -1497,12 +1517,14 @@ mod tests {
         }
     }
 
+    const UPDATE_TEXT: &[&str] = &["update_checking", "update_none", "update_check_failed", "update_out", "update_install", "update_notes", "update_page", "update_downloading", "update_failed", "update_save_first"];
+
     #[test]
     fn every_language_of_the_selector_has_its_strings() {
         for (code, _) in i18n::AVAILABLE_LANGUAGES {
-            for key in ["open", "folder", "copy", "save", "about", "drop_start", "editable_hint", "read_only", "ok", "cancel", "preview", "no_preview", "loading", "close"] {
+            for key in ["open", "folder", "copy", "save", "about", "drop_start", "editable_hint", "read_only", "ok", "cancel", "preview", "no_preview", "loading", "close"].iter().chain(UPDATE_TEXT) {
                 let text = i18n::ui_text(code, key);
-                assert!(!text.is_empty() && text != key, "{code} {key}");
+                assert!(!text.is_empty() && text != *key, "{code} {key}");
             }
         }
         assert_eq!(i18n::ui_text("de", "no_such_key"), "no_such_key");
@@ -1837,7 +1859,7 @@ mod tests {
         let mut texts: Vec<String> = [EDITABLE_MARK, MODIFIED_MARK, "…", "◀", "▶", "✔", "—", "🌐", "⚙", "🌞", "🌙"].iter().map(|s| s.to_string()).collect();
         for (code, name) in i18n::AVAILABLE_LANGUAGES {
             texts.push(name.to_string());
-            for key in ["open", "folder", "copy", "save", "about", "editable_legend", "theme", "theme_system", "theme_light", "theme_dark", "language", "prev_file", "next_file", "new_value", "welcome", "pending", "preview", "no_preview", "loading", "close"] {
+            for key in ["open", "folder", "copy", "save", "about", "editable_legend", "theme", "theme_system", "theme_light", "theme_dark", "language", "prev_file", "next_file", "new_value", "welcome", "pending", "preview", "no_preview", "loading", "close"].iter().chain(UPDATE_TEXT) {
                 texts.push(i18n::ui_text(code, key).to_string());
             }
         }
