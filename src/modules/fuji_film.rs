@@ -364,8 +364,10 @@ pub fn write_raf(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     // rewrite the embedded JPEG in memory
     let jraf = new_raf(it, rf(&jpeg))?;
     let jpeg_info = hash(vec![("Parent", pl::s("RAF")), ("RAF", jraf), ("OutFile", rf(&out_jpeg))]);
+    et.get_or_new_array("PATH").set_at(0, pl::s("JPEG"));
     et.set("FILE_TYPE", pl::s("JPEG"));
     let success = pl::method(it, &et, "WriteJPEG", vec![jpeg_info])?;
+    et.get_or_new_array("PATH").set_at(0, pl::s("RAF"));
     et.set("FILE_TYPE", pl::s("RAF"));
     if !(success.truthy() && val(&out_jpeg).truthy()) {
         error(it, &et, "Invalid RAF format")?;

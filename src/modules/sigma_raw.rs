@@ -316,8 +316,10 @@ pub fn write_x3f(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
                     let new_data = cell(Value::Undef);
                     let jraf = new_raf(it, rf(&buff))?;
                     let jpeg_info = hash(vec![("Parent", pl::s("X3F")), ("RAF", jraf), ("OutFile", rf(&new_data))]);
+                    et.get_or_new_array("PATH").set_at(0, pl::s("JPEG"));
                     et.set("FILE_TYPE", pl::s("JPEG"));
                     let success = pl::method(it, &et, "WriteJPEG", vec![jpeg_info])?;
+                    et.get_or_new_array("PATH").set_at(0, pl::s("X3F"));
                     et.set("FILE_TYPE", pl::s("X3F"));
                     call(it, "SetByteOrder", vec![pl::s("II")])?;
                     if !(success.truthy() && val(&new_data).truthy()) {
