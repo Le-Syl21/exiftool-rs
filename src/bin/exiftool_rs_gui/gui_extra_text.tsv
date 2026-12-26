@@ -10,6 +10,10 @@ en	editable	editable
 en	read_only_short	read-only
 en	modified	modified
 en	new_value	New value
+en	preview	Preview
+en	no_preview	No preview
+en	loading	Loading…
+en	close	Close
 fr	language	Langue
 fr	theme	Thème
 fr	theme_system	Système
@@ -22,6 +26,10 @@ fr	editable	modifiable
 fr	read_only_short	lecture seule
 fr	modified	modifié
 fr	new_value	Nouvelle valeur
+fr	preview	Aperçu
+fr	no_preview	Aucun aperçu
+fr	loading	Chargement…
+fr	close	Fermer
 es	language	Idioma
 es	theme	Tema
 es	theme_system	Sistema
@@ -34,6 +42,10 @@ es	editable	editable
 es	read_only_short	solo lectura
 es	modified	modificado
 es	new_value	Nuevo valor
+es	preview	Vista previa
+es	no_preview	Sin vista previa
+es	loading	Cargando…
+es	close	Cerrar
 pt	language	Idioma
 pt	theme	Tema
 pt	theme_system	Sistema
@@ -46,6 +58,10 @@ pt	editable	editável
 pt	read_only_short	somente leitura
 pt	modified	modificado
 pt	new_value	Novo valor
+pt	preview	Pré-visualização
+pt	no_preview	Sem pré-visualização
+pt	loading	Carregando…
+pt	close	Fechar
 it	language	Lingua
 it	theme	Tema
 it	theme_system	Sistema
@@ -58,6 +74,10 @@ it	editable	modificabile
 it	read_only_short	sola lettura
 it	modified	modificato
 it	new_value	Nuovo valore
+it	preview	Anteprima
+it	no_preview	Nessuna anteprima
+it	loading	Caricamento…
+it	close	Chiudi
 de	language	Sprache
 de	theme	Design
 de	theme_system	System
@@ -70,6 +90,10 @@ de	editable	bearbeitbar
 de	read_only_short	schreibgeschützt
 de	modified	geändert
 de	new_value	Neuer Wert
+de	preview	Vorschau
+de	no_preview	Keine Vorschau
+de	loading	Wird geladen…
+de	close	Schließen
 nl	language	Taal
 nl	theme	Thema
 nl	theme_system	Systeem
@@ -82,6 +106,10 @@ nl	editable	bewerkbaar
 nl	read_only_short	alleen-lezen
 nl	modified	gewijzigd
 nl	new_value	Nieuwe waarde
+nl	preview	Voorbeeld
+nl	no_preview	Geen voorbeeld
+nl	loading	Laden…
+nl	close	Sluiten
 sv	language	Språk
 sv	theme	Tema
 sv	theme_system	System
@@ -94,6 +122,10 @@ sv	editable	redigerbar
 sv	read_only_short	skrivskyddad
 sv	modified	ändrad
 sv	new_value	Nytt värde
+sv	preview	Förhandsvisning
+sv	no_preview	Ingen förhandsvisning
+sv	loading	Läser in…
+sv	close	Stäng
 fi	language	Kieli
 fi	theme	Teema
 fi	theme_system	Järjestelmä
@@ -106,6 +138,10 @@ fi	editable	muokattava
 fi	read_only_short	vain luku
 fi	modified	muutettu
 fi	new_value	Uusi arvo
+fi	preview	Esikatselu
+fi	no_preview	Ei esikatselua
+fi	loading	Ladataan…
+fi	close	Sulje
 pl	language	Język
 pl	theme	Motyw
 pl	theme_system	Systemowy
@@ -118,6 +154,10 @@ pl	editable	edytowalne
 pl	read_only_short	tylko do odczytu
 pl	modified	zmienione
 pl	new_value	Nowa wartość
+pl	preview	Podgląd
+pl	no_preview	Brak podglądu
+pl	loading	Wczytywanie…
+pl	close	Zamknij
 cs	language	Jazyk
 cs	theme	Motiv
 cs	theme_system	Systémový
@@ -130,6 +170,10 @@ cs	editable	upravitelné
 cs	read_only_short	jen pro čtení
 cs	modified	změněno
 cs	new_value	Nová hodnota
+cs	preview	Náhled
+cs	no_preview	Bez náhledu
+cs	loading	Načítání…
+cs	close	Zavřít
 sk	language	Jazyk
 sk	theme	Motív
 sk	theme_system	Systémový
@@ -142,6 +186,10 @@ sk	editable	upraviteľné
 sk	read_only_short	len na čítanie
 sk	modified	zmenené
 sk	new_value	Nová hodnota
+sk	preview	Náhľad
+sk	no_preview	Bez náhľadu
+sk	loading	Načítava sa…
+sk	close	Zavrieť
 tr	language	Dil
 tr	theme	Tema
 tr	theme_system	Sistem
@@ -154,6 +202,10 @@ tr	editable	düzenlenebilir
 tr	read_only_short	salt okunur
 tr	modified	değiştirildi
 tr	new_value	Yeni değer
+tr	preview	Önizleme
+tr	no_preview	Önizleme yok
+tr	loading	Yükleniyor…
+tr	close	Kapat
 ru	language	Язык
 ru	theme	Тема
 ru	theme_system	Системная
@@ -166,6 +218,10 @@ ru	editable	можно изменить
 ru	read_only_short	только чтение
 ru	modified	изменено
 ru	new_value	Новое значение
+ru	preview	Предпросмотр
+ru	no_preview	Нет предпросмотра
+ru	loading	Загрузка…
+ru	close	Закрыть
 ar	language	اللغة
 ar	theme	السمة
 ar	theme_system	النظام
@@ -178,6 +234,10 @@ ar	editable	قابل للتعديل
 ar	read_only_short	للقراءة فقط
 ar	modified	معدّل
 ar	new_value	القيمة الجديدة
+ar	preview	معاينة
+ar	no_preview	لا توجد معاينة
+ar	loading	جارٍ التحميل…
+ar	close	إغلاق
 hi	language	भाषा
 hi	theme	थीम
 hi	theme_system	सिस्टम
@@ -190,6 +250,10 @@ hi	editable	संपादन योग्य
 hi	read_only_short	केवल पढ़ने के लिए
 hi	modified	संशोधित
 hi	new_value	नया मान
+hi	preview	पूर्वावलोकन
+hi	no_preview	कोई पूर्वावलोकन नहीं
+hi	loading	लोड हो रहा है…
+hi	close	बंद करें
 bn	language	ভাষা
 bn	theme	থিম
 bn	theme_system	সিস্টেম
@@ -202,6 +266,10 @@ bn	editable	সম্পাদনযোগ্য
 bn	read_only_short	শুধু পড়ার জন্য
 bn	modified	পরিবর্তিত
 bn	new_value	নতুন মান
+bn	preview	প্রিভিউ
+bn	no_preview	কোনো প্রিভিউ নেই
+bn	loading	লোড হচ্ছে…
+bn	close	বন্ধ করুন
 zh	language	语言
 zh	theme	主题
 zh	theme_system	跟随系统
@@ -214,6 +282,10 @@ zh	editable	可编辑
 zh	read_only_short	只读
 zh	modified	已修改
 zh	new_value	新值
+zh	preview	预览
+zh	no_preview	无预览
+zh	loading	正在加载…
+zh	close	关闭
 zh_tw	language	語言
 zh_tw	theme	主題
 zh_tw	theme_system	跟隨系統
@@ -226,6 +298,10 @@ zh_tw	editable	可編輯
 zh_tw	read_only_short	唯讀
 zh_tw	modified	已修改
 zh_tw	new_value	新值
+zh_tw	preview	預覽
+zh_tw	no_preview	無預覽
+zh_tw	loading	正在載入…
+zh_tw	close	關閉
 ja	language	言語
 ja	theme	テーマ
 ja	theme_system	システム
@@ -238,6 +314,10 @@ ja	editable	編集可能
 ja	read_only_short	読み取り専用
 ja	modified	変更済み
 ja	new_value	新しい値
+ja	preview	プレビュー
+ja	no_preview	プレビューなし
+ja	loading	読み込み中…
+ja	close	閉じる
 ko	language	언어
 ko	theme	테마
 ko	theme_system	시스템
@@ -250,6 +330,10 @@ ko	editable	편집 가능
 ko	read_only_short	읽기 전용
 ko	modified	수정됨
 ko	new_value	새 값
+ko	preview	미리보기
+ko	no_preview	미리보기 없음
+ko	loading	불러오는 중…
+ko	close	닫기
 en	update_checking	Looking for a newer version…
 en	update_none	This is the latest version.
 en	update_check_failed	GitHub does not answer: no way to know whether there is a newer version.

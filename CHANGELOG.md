@@ -8,6 +8,11 @@ All notable changes to `exiftool-rs` are documented here.
 
 - `ExifTool::write_info` sets the dates of the file itself, `FileModifyDate` and (on Windows)
   `FileCreateDate`, as the application does.
+- GUI only (`gui` feature): the photo is shown beside its metadata, over the whole window with a
+  click (or Enter; ← → go through the files, Escape closes it), and the files of a folder as a
+  strip of thumbnails. JPEG, PNG, GIF, BMP, TIFF and WebP files are decoded; the others (RAW,
+  PSD, videos) show the preview ExifTool extracts from them, if they have one. Most HEIC and
+  AVIF files have none and say so.
 
 ### Fixed
 
@@ -16,6 +21,8 @@ All notable changes to `exiftool-rs` are documented here.
 - GUI only: `FileModifyDate` and `FileCreateDate` are saved. When ExifTool refuses a change, the
   window gives its reason. A date typed day first, which ExifTool would misread, is refused, with
   the format to use.
+- On Windows, FileName was the whole path and Directory `.` for a path with backslashes:
+  File::Basename now follows its MSWin32 rules there (`\` and `:` separate too), as in Perl.
 
 ## [1.2.0] - 2026-12-25
 
