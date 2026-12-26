@@ -843,7 +843,7 @@ fn write_item_info_v(it: &mut Interp, et: &Value, dir_info: &Value, outfile: &Va
     let mut primary = et.get("PrimaryItem");
     let cur_pos = raf_tell(it, &raf)?;
     let item_ids = sorted_num_keys(&items);
-    for id in item_ids.iter().cloned() {
+    for id in &item_ids {
         if primary.is_undef() {
             primary = id.clone(); // assume primary is lowest-number item if pitm missing
         }
