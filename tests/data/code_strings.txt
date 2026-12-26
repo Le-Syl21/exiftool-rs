@@ -292,6 +292,12 @@ Condition 162
             ($$self{Make}=~/^SONY/ or ($$self{Make}=~/^HASSELBLAD/ and
             $$self{Model}=~/^(HV|Stellar|Lusso|Lunar)/)) and $$valPt!~/^\x01\x00/
         
+Condition 307
+
+            ($$self{Model} =~ /^(ILCE-(6700|7CM2|7CR)|ILME-FX2|ZV-(E1|E10M2))\b/) or
+            ($$self{Model} =~ /^(ILCE-(1M2|7RM6))/ and $$valPt =~ /^\x00\x00\x00\x00\x00/) or
+            ($$self{Model} =~ /^ILCE-7M5/ and defined $$self{ShutterType7M5} and ($$self{ShutterType7M5} & 0x01) == 0)
+        
 Condition 164
 
             ($$self{Model} =~ /^(SLT-|HV)/) or ($$self{Model} =~ /^(ILCE-|ILME-)/ and
@@ -893,6 +899,8 @@ Condition 24
 $$self{Model} !~ /D3S\b/
 Condition 28
 $$self{Model} !~ /EOS D60\b/
+Condition 24
+$$self{Model} !~ /EOS R/
 Condition 22
 $$self{Model} !~ /EOS/
 Condition 46
@@ -1079,6 +1087,8 @@ Condition 26
 $$self{Model} =~ /P6000\b/
 Condition 26
 $$self{Model} =~ /Typ 006/
+Condition 27
+$$self{Model} =~ /X2D II\b/
 Condition 46
 $$self{Model} =~ /\b(1000D|REBEL XS|Kiss F)\b/
 Condition 40
@@ -1259,6 +1269,8 @@ Condition 83
 $$self{Model} =~ /^(ILCE-(1M2|6700|7CM2|7CR|7RM5)|ILME-(FX2|FX30)|ZV-(E1|E10M2))\b/
 Condition 54
 $$self{Model} =~ /^(ILCE-(1M2|7CM2|7CR|7RM5)|ZV-E1)\b/
+Condition 43
+$$self{Model} =~ /^(ILCE-(1M2|7M5|7RM6))\b/
 Condition 55
 $$self{Model} =~ /^(ILCE-(1\b|7M4|7RM5|7SM3)|ILME-FX3)/
 Condition 48
@@ -1285,8 +1297,6 @@ Condition 109
 $$self{Model} =~ /^(ILCE-(6300|6500|7M3|7RM2|7RM3A?|7SM2|9))\b/ and $$self{Software} !~ /^ILCE-9 (v5.0|v6.0)/
 Condition 43
 $$self{Model} =~ /^(ILCE-(6300|7RM2|7SM2))/
-Condition 153
-$$self{Model} =~ /^(ILCE-(6700|7CM2|7CR)|ILME-FX2|ZV-(E1|E10M2))\b/ or ($$self{Model} =~ /^(ILCE-(1M2|7M5|7RM6))/ and $$valPt =~ /^\x00\x00\x00\x00\x00/)
 Condition 58
 $$self{Model} =~ /^(ILCE-(7(R|S|M2)?|[56]000|5100|QX1))\b/
 Condition 39
@@ -1413,12 +1423,12 @@ Condition 99
 $$self{Model} =~ /^NIKON (Z 8|Z 9)\b/i and $$self{AFAreaYPosition} and $$self{AFAreaYPosition} != 0
 Condition 107
 $$self{Model} =~ /^NIKON (Z 8|Z 9)\b/i and ($$self{AFAreaModeUsed} == 197 or $$self{AFAreaModeUsed} == 207)
-Condition 105
-$$self{Model} =~ /^NIKON (Z6_3|Z f|Z5_2)\b/i and $$self{AFAreaXPosition} and $$self{AFAreaXPosition} != 0
-Condition 105
-$$self{Model} =~ /^NIKON (Z6_3|Z f|Z5_2)\b/i and $$self{AFAreaYPosition} and $$self{AFAreaYPosition} != 0
-Condition 113
-$$self{Model} =~ /^NIKON (Z6_3|Z f|Z5_2)\b/i and ($$self{AFAreaModeUsed} == 197 or $$self{AFAreaModeUsed} == 207)
+Condition 108
+$$self{Model} =~ /^NIKON (Z6_3|Z f|Z5_2|ZR)\b/i and $$self{AFAreaXPosition} and $$self{AFAreaXPosition} != 0
+Condition 108
+$$self{Model} =~ /^NIKON (Z6_3|Z f|Z5_2|ZR)\b/i and $$self{AFAreaYPosition} and $$self{AFAreaYPosition} != 0
+Condition 116
+$$self{Model} =~ /^NIKON (Z6_3|Z f|Z5_2|ZR)\b/i and ($$self{AFAreaModeUsed} == 197 or $$self{AFAreaModeUsed} == 207)
 Condition 27
 $$self{Model} =~ /^NIKON 7/
 Condition 28
@@ -2101,8 +2111,6 @@ Condition 30
 $$valPt =~ /^VIRBactioncamera/
 Condition 22
 $$valPt =~ /^[-\w ]+$/
-Condition 78
-$$valPt =~ /^[\x01\x02\x10\x20]/ and $$valPt !~ /^(\0\0\0\0|\x02\x50\x7c\x04)/
 Condition 40
 $$valPt =~ /^[\x01\x08\x1b].[\x08\x1b]/s
 Condition 24
@@ -2564,6 +2572,8 @@ Condition 22
 not $$self{FujiHeight}
 Condition 21
 not $$self{FujiWidth}
+Condition 26
+not $$self{ImageTypeRepro}
 Condition 17
 not $$self{IsJXL}
 Condition 24
@@ -2693,6 +2703,8 @@ Hook 71
 $varSize += ($$self{CanonFirm} ? -4 : 0x10000) if $$self{CanonFirm} < 2
 Hook 71
 $varSize += ($$self{CanonFirm} ? -8 : 0x10000) if $$self{CanonFirm} < 2
+Hook 13
+$varSize += 0
 Hook 74
 $varSize += 1 if $$self{Model} =~ /^(ILME-FX2|DSC-RX10M5|ILCE-(7M5|7RM6))/
 Hook 36
@@ -2721,6 +2733,8 @@ Hook 79
 $varSize -= 4 if $$self{CanonFirm} < 3; $varSize += 5 if $$self{CanonFirm} == 4
 Hook 38
 $varSize -= 8 if $$self{CanonFirm} < 3
+Hook 18
+$varSize = 1000000
 PrintConv 400
 
             $_ = $val;
@@ -3520,6 +3534,8 @@ PrintConv 11
 "$val g/dL"
 PrintConv 9
 "$val gr"
+PrintConv 10
+"$val hPa"
 PrintConv 9
 "$val if"
 PrintConv 12
@@ -3634,6 +3650,10 @@ PrintConv 11
 "Cyan $val"
 PrintConv 16
 "Data rate $val"
+PrintConv 72
+"Elec 1st Curtain: Hi " . Image::ExifTool::Exif::PrintExposureTime($val)
+PrintConv 68
+"Elec Shutter: Hi " . Image::ExifTool::Exif::PrintExposureTime($val)
 PrintConv 12
 "Green $val"
 PrintConv 17
@@ -3652,6 +3672,8 @@ PrintConv 62
 "Manual: Hi " . Image::ExifTool::Exif::PrintExposureTime($val)
 PrintConv 10
 "Max $val"
+PrintConv 68
+"Mech Shutter: Hi " . Image::ExifTool::Exif::PrintExposureTime($val)
 PrintConv 10
 "Min $val"
 PrintConv 13
@@ -3664,6 +3686,8 @@ PrintConv 15
 "Priority $val"
 PrintConv 10
 "Red $val"
+PrintConv 19
+"Sensitivity: $val"
 PrintConv 11
 "Soft $val"
 PrintConv 14
@@ -3757,6 +3781,8 @@ PrintConv 25
 $self->Printable($val, 0)
 PrintConv 70
 $val !~ /undef/ ?  Image::ExifTool::Exif::PrintFraction($val) : "n/a" 
+PrintConv 52
+$val % 2 ? "Electronic ($val)" : "Mechanical ($val)"
 PrintConv 40
 $val & 0x800000 ? "Not supported" : $val
 PrintConv 28
@@ -3813,6 +3839,8 @@ PrintConv 21
 $val =~ s/^ +//; $val
 PrintConv 41
 $val =~ s/^(\d)(\d*)(\d)$/$1.$2.$3/; $val
+PrintConv 107
+$val =~ s/^(\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)$/Count=$1 Center=$2,$3 Size=$4,$5 Unknown=$6,$7/; $val
 PrintConv 49
 $val =~ s/^(\d+) (\d+) (\d+) (\d+)/${3}x$4/; $val
 PrintConv 23
@@ -4620,6 +4648,8 @@ PrintConvInv 21
 $val =~ s/ mm//; $val
 PrintConvInv 17
 $val =~ s/\s*V$//
+PrintConvInv 22
+$val =~ s/^.* //; $val
 PrintConvInv 21
 $val =~ tr/./ /; $val
 PrintConvInv 21
@@ -4684,6 +4714,8 @@ PrintConvInv 24
 $val=~/^\d+$/ ? $val : 0
 PrintConvInv 21
 $val=~/^n/ ? 0 : $val
+PrintConvInv 33
+$val=~m{([\d./]+)$} ? eval $1 : 0
 PrintConvInv 32
 $val=~m{([\d./]+)} ? eval $1 : 0
 PrintConvInv 19
@@ -4826,6 +4858,8 @@ PrintConvInv 29
 lc($val) eq "bulb" ? 0 : $val
 PrintConvInv 69
 lc($val) eq "bulb" ? 0 : Image::ExifTool::Exif::ConvertFraction($val)
+PrintConvInv 24
+my @a=$val=~/\d+/g; "@a"
 PrintConvInv 62
 my @a=split " ",$val; sprintf("%d %d",$a[0],($a[1]<<28)+$a[2])
 PrintConvInv 49
@@ -5024,16 +5058,6 @@ RawConv 129
 
             (ref $val eq 'ARRAY' ? $$val[0] : $val) =~ /^(3ds Max)/ and $$self{Software} = $1;
             return $val;
-        
-RawConv 367
-
-            @grps = $self->GetGroup($$val{0});
-            my $image = $self->ExtractBinary($val[0], $val[1], 'PreviewJXL');
-            unless ($image =~ /^(Binary data|\xff\x0a|\0\0\0\x0cJXL \x0d\x0a......ftypjxl )/s) {
-                $self->Warn("$tag is not a valid JXL image",1);
-                return undef;
-            }
-            return \$image;
         
 RawConv 164
 
@@ -5462,6 +5486,12 @@ RawConv 143
             return '' unless $val =~ /layerTime(doub|buod)(.{8})/s;
             my $tmp = $2;
             return GetDouble(\$tmp, 0);
+        
+RawConv 181
+
+            return 0 if $val =~ /^AF_DEBUG_INFO: no valid AF debug info, maybe MF/;
+            return 1 if $val =~ /^AF_DEBUG_INFO: focus point/;
+            return undef
         
 RawConv 354
 
@@ -6071,6 +6101,8 @@ RawConv 62
 $$self{ShotInfoVersion} = $val; $val =~ /^\d+$/ ? $val : undef
 RawConv 26
 $$self{ShutterMode} = $val
+RawConv 29
+$$self{ShutterType7M5} = $val
 RawConv 26
 $$self{SingleFrame} = $val
 RawConv 23
@@ -6652,6 +6684,14 @@ ValueConv 241
             # Optio A10 and A20 leave "200" off the year
             $val =~ /^(\d)(\d{2})(\d{2})$/ and return "200$1:$2:$3";
             return "Unknown ($val)";
+        
+ValueConv 263
+
+            $val =~ /^D:(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(.*)/ or return $val;
+            my $date = "$1:$2:$3 $4:$5:$6";
+            $date .= "$1:$2" if $7 =~ /^([-+]\d\d)'(\d\d)'/;
+            $date .= 'Z' if $7 =~ /^Z/;
+            return $date;
         
 ValueConv 150
 
@@ -7400,6 +7440,8 @@ ValueConv 13
 $val & 0x7fff
 ValueConv 17
 $val & 0x7fffffff
+ValueConv 11
+$val & 0xff
 ValueConv 12
 $val * 0.036
 ValueConv 12
