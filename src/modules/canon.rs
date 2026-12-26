@@ -926,7 +926,7 @@ pub fn process_cmt3(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>
     // Note: this won't copy makernotes in the timed metadata since these are stored
     // separately, but the only records they have that aren't in the static maker notes
     // (for the M50) are: ColorData9, Flavor, CanonCameraInfoUnknown,
-    // VignettingCorrUnknown1, Canon_0x4033 and Canon_0x402e
+    // VignettingCorrUnknown, Canon_0x4033 and Canon_0x402e
     if (pl::method(it, &et, "Options", vec![pl::s("MakerNotes")])?.truthy() || et.get("REQ_TAG_LOOKUP").get("makernotecanon").truthy())
         && pl::gt(&dir_info.get("DirLen"), &n(8))
     {
@@ -1186,6 +1186,161 @@ pub fn process_filters(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value
     ret(n(1))
 }
 
+/// Setup the VignettingCorr tag table to process the lens-correction curves
+/// from the tag 0x4015 LensPacket (ref 55)
+/// Inputs: 0) ExifTool ref, 1) dirInfo ref, 2) tag table ref
+/// Returns: 1 on success
+/// Notes: The static VignettingCorr table decodes only the ~26-byte header. This
+/// routine sets parameters of the variable tags for the per-shot distortion and
+/// peripheral-illumination curves. The packet comes in four structural layouts; the
+/// leading "version" byte is constant per body but does not identify the layout
+/// (eg. the R6 always writes 96, yet uses it for FLAT2 with RF lenses and the 4th
+/// layout with adapted EF lenses), so the layout is recognized by structure and
+/// confirmed by the 16384 distortion center.  The three "flat/wrapped" layouts
+/// store, at their own int16 offsets, an axis of N ascending radius knots, a
+/// distortion curve (center 16384 + N samples, sample/16384 = source/corrected
+/// radius ratio) and an illumination curve (center 8191 + N samples,
+/// sample/8192 = relative illumination); N is variable (12..22 seen), found from
+/// the ascending axis run.  The 4th layout (the original EOS R6 with adapted EF
+/// lenses) is a summary header + a full block holding an entry count, two
+/// distortion-domain curves and the axis (see inline notes).
+pub fn setup_vignetting_corr(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
+    let (et, dir_info, tag_table_ptr) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
+    // (@offsets and @counts: None is an undefined element)
+    let mut offsets: Vec<Option<i64>> = Vec::new();
+    let mut counts: Vec<Option<i64>> = Vec::new();
+    let data_pt = dir_info.get("DataPt");
+    let start = dir_info.get("DirStart").to_i64();
+    let mut size = dir_info.get("DirLen");
+    if size.is_undef() {
+        pl::at(12288);
+        size = pl::sub(&pl::length(&pl::sderef(&data_pt)?), &n(start));
+    }
+    let size = size.to_i64();
+    let ids = tag_table_ptr.get("DATAMEMBER");
+    if size < 200 {
+        // (avoid extracting variable-offset tags)
+        tag_table_ptr.get_or_new_hash(ids.at(0).to_bytes()).set("Hook", pl::s("$varSize = 1000000"));
+        return ret(n(1));
+    }
+    // int16 at index $i of the packet
+    let get = |it: &mut Interp, i: i64| -> ER<i64> { Ok(pl::call(it, "Image::ExifTool::Get16u", vec![data_pt.clone(), n(start + i * 2)])?.to_i64()) };
+    // true if int16 index $i is in bounds and holds the distortion unity center (16384)
+    let ctr_ok = |it: &mut Interp, i: i64| -> ER<bool> { Ok((i + 1) * 2 <= size && get(it, i)? == 16384) };
+    // classify the layout by structure (int16 offsets from the packet start).  The version
+    // byte is unreliable - eg. v96 is FLAT2 on the R3 but the 4th layout on the R6 - so we
+    // key on structure and confirm each layout by its distortion center actually being 16384.
+    let szf = get(it, 1)?; // stored size (== byte size for the flat layouts)
+    let bpt = get(it, 2)?; // 352 for the wrapped layout
+    let hd8 = get(it, 8)?; // 0 only when the v0 "0,0" header gap is present
+    // @offsets = int16 offsets for: 0) VignettingCorrParams, 1) DistortionCorrAxis,
+    // 2) DistortionCorrParams, 3) DistortionCorrParams2 (or max counts if element 0 is defined)
+    if bpt == 352 && ctr_ok(it, 545)? {
+        offsets = vec![Some(246), Some(523), Some(545), Some(22)]; // WRAPPED (v2/v3/v4)
+    } else if szf == size && hd8 != 0 && ctr_ok(it, 366)? {
+        offsets = vec![Some(67), Some(183), Some(366), Some(40)]; // FLAT2   (v80/v96/v97)
+    } else if szf == size && hd8 == 0 && ctr_ok(it, 368)? {
+        offsets = vec![Some(69), Some(185), Some(368), Some(16)]; // V0FLAT  (v0)
+    } else if re(r"EOS R6$", "").is_match(&et.get("Model")) && (get(it, 0)? & 0xff) == 96 && szf == size && ctr_ok(it, 416)? && get(it, 415)? >= 5 && get(it, 415)? <= 25 {
+        // 4th "summary + full block" layout, gated to the original EOS R6 only (the model
+        // check above).  So far this layout has only been seen on the R6 with adapted EF
+        // lenses; we have no sample proving any other R-series body uses it, so we do not
+        // fire on them.  After a low-res summary header the full block is: an entry count
+        // (idx 415), then TWO distortion-domain curves, then the axis.  How the two curves
+        // combine into the geometric distortion is NOT established (summing their deviations
+        // from 16384 comes close on one EF 24-70 sample set but is not exact), so both curves
+        // are extracted as stored.  Offsets are located adaptively from the count; the 16384
+        // centers and the ascending axis guard against a wrong read.  Vignetting in this
+        // layout is only a low-res summary on a separate axis, so it is not extracted.
+        let cn = get(it, 415)?; // idx 415: entry count (= knots + 1)
+        let c1 = 416; // first curve (center + knots)
+        let mut c2 = c1 + cn; // second curve (after zero padding)
+        while (c2 + 1) * 2 <= size && get(it, c2)? == 0 {
+            c2 += 1;
+        }
+        let mut ax = c2 + cn; // axis (after zero padding)
+        while (ax + 1) * 2 <= size && get(it, ax)? == 0 {
+            ax += 1;
+        }
+        let an = cn - 1;
+        if an >= 4 && ctr_ok(it, c2)? && (ax + an) * 2 <= size && get(it, ax)? > 0 && get(it, ax + 1)? > get(it, ax)? {
+            offsets = vec![None, Some(ax), Some(c1), Some(c2)];
+            counts = vec![None, Some(an), Some(cn), Some(cn)];
+        }
+    }
+    if let [Some(_), Some(ax), Some(dist), Some(max_n)] = offsets[..] {
+        // ($ax: distortion correction axis curve offset)
+        offsets.pop(); // recover maxN from the offset list
+        // count the ascending knot run (variable knot count)
+        let (mut nn, mut prev) = (0, 0);
+        while nn < max_n && (ax + nn + 1) * 2 <= size {
+            let v = get(it, ax + nn)?;
+            if v <= 0 || (nn > 0 && v <= prev) {
+                break;
+            }
+            prev = v;
+            nn += 1;
+        }
+        // publish the profile (the classifier already confirmed the 16384 unity center)
+        if nn >= 4 && (dist + nn + 1) * 2 <= size {
+            counts = vec![Some(nn + 1), Some(nn), Some(nn + 1)];
+        }
+    }
+    // DATAMEMBER elements 1-4 are tag ID's corresponding to @offsets/@counts 0-3.
+    // Adjust tag offsets and sizes accordingly before processing the binary data:
+    if counts.is_empty() {
+        // ignore all variable tags by setting $varSize past end of record
+        tag_table_ptr.get_or_new_hash(ids.at(0).to_bytes()).set("Hook", pl::s("$varSize = 1000000"));
+    } else {
+        for i in 0..ids.len() {
+            let id = ids.at(i as i64);
+            // (undefined after the last element: perl then makes an entry of ID "")
+            let next = ids.at(i as i64 + 1);
+            if let Some(offset) = offsets.get(i).copied().flatten() {
+                let var_size = pl::mul(&pl::sub(&n(offset), &next), &n(2));
+                tag_table_ptr.get_or_new_hash(id.to_bytes()).set("Hook", pl::concat(&pl::s("$varSize = "), &var_size));
+                let entry = tag_table_ptr.get_or_new_hash(next.to_bytes());
+                let count = counts.get(i).copied().flatten().map_or(Value::Undef, n);
+                entry.set("Format", pl::concat(&pl::concat(&pl::s("int16s["), &count), &pl::s("]")));
+                entry.delete("RawConv");
+                continue;
+            }
+            tag_table_ptr.get_or_new_hash(id.to_bytes()).set("Hook", pl::s("$varSize += 0"));
+            if !next.truthy() {
+                continue;
+            }
+            // the data block doesn't contain this tag, so ignore this one tag
+            // by reading a simple integer and disposing of it via RawConv
+            let entry = tag_table_ptr.get_or_new_hash(next.to_bytes());
+            entry.set("Format", pl::s("int16s"));
+            entry.set("RawConv", pl::s("undef"));
+        }
+    }
+    // process binary data table with the new tag information
+    ret(n(1))
+}
+
+/// Decode the lens-correction curves from the tag 0x4015 LensPacket
+/// Inputs: 0) ExifTool ref, 1) dirInfo ref, 2) tag table ref
+/// Returns: 1 on success
+pub fn process_vignetting_corr(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>> {
+    let args = vec![arg(&a, 0), arg(&a, 1), arg(&a, 2)];
+    setup_vignetting_corr(it, args.clone(), Want::Void)?;
+    it.call_named("Image::ExifTool::ProcessBinaryData", args, want)
+}
+
+/// Write the lens-correction curves from the tag 0x4015 LensPacket
+/// Inputs: 0) ExifTool ref, 1) dirInfo ref, 2) tag table ref
+/// Returns: 1 on success
+pub fn write_vignetting_corr(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>> {
+    let args = vec![arg(&a, 0), arg(&a, 1), arg(&a, 2)];
+    if !args[0].truthy() {
+        return ret(n(1)); // allow dummy access to autoload this package
+    }
+    setup_vignetting_corr(it, args.clone(), Want::Void)?;
+    it.call_named("Image::ExifTool::WriteBinaryData", args, want)
+}
+
 //------------------------------------------------------------------------------
 /// Write Canon maker notes
 /// Inputs: 0) ExifTool object reference, 1) dirInfo ref, 2) tag table ref
@@ -1395,6 +1550,9 @@ pub fn register(it: &mut Interp) {
     it.define_native("Image::ExifTool::Canon::ProcessExifInfo", process_exif_info);
     it.define_native("Image::ExifTool::Canon::ProcessCTMD", process_ctmd);
     it.define_native("Image::ExifTool::Canon::ProcessFilters", process_filters);
+    it.define_native("Image::ExifTool::Canon::SetupVignettingCorr", setup_vignetting_corr);
+    it.define_native("Image::ExifTool::Canon::ProcessVignettingCorr", process_vignetting_corr);
+    it.define_native("Image::ExifTool::Canon::WriteVignettingCorr", write_vignetting_corr);
     it.define_native("Image::ExifTool::Canon::WriteCanon", write_canon);
     it.define_native("Image::ExifTool::Canon::AFTrackingHistory", af_tracking_history);
     it.define_native("Image::ExifTool::Canon::AFTrackingHistory128", af_tracking_history128);
