@@ -670,7 +670,7 @@ pub fn add_user_defined_tags(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec
             return ret(n(0));
         }
         // add tags to writer lookup
-        call_void(it, "Image::ExifTool::TagLookup::AddTags", vec![add_tags.clone(), table_name])?;
+        call_void(it, "Image::ExifTool::TagLookup::AddTags", vec![add_tags.clone(), table_name.clone()])?;
         let mut num = 0;
         let special_tags = pl::pkg_hash(it, "Image::ExifTool::specialTags");
         for tag_id in keys(&add_tags) {
@@ -678,7 +678,10 @@ pub fn add_user_defined_tags(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec
                 continue;
             }
             table.delete(tag_id.to_bytes()); // delete old entry if it existed
-            call_void(it, "Image::ExifTool::AddTagToTable", vec![table.clone(), tag_id.clone(), add_tags.get(tag_id.to_bytes()), n(1)])?;
+            let tag_info = pl::call(it, "Image::ExifTool::AddTagToTable", vec![table.clone(), tag_id.clone(), add_tags.get(tag_id.to_bytes()), n(1)])?;
+            if pl::str_eq(&table_name, "Image::ExifTool::Composite") {
+                tag_info.set("IsComposite", n(1));
+            }
             num += 1;
         }
         ret(n(num))
@@ -1384,7 +1387,7 @@ pub fn remove_new_values_for_group(it: &mut Interp, a: Vec<Value>, want: Want) -
             p.push(b'|');
             p.extend_from_slice(&wgrp.to_bytes());
             p.extend_from_slice(b")$");
-            if pl::str_eq(&grp0, "*") || pl::str_eq(&wgrp, "*") || !grep_dyn(&p, "i", &groups)?.is_empty() {
+            if pl::str_eq(&grp0, "*") || pl::str_eq(&wgrp, "*") || !grep_dyn(&p, "i", &groups)?.is_empty() && !tag_info.get("KeepWhenDeleteAll").truthy() {
                 if out.truthy() {
                     print_out(it, &out, cat(&[&s("Removed new value for "), &wgrp, &s(":"), &tag_info.get("Name"), &s("\n")]))?;
                 }
@@ -2805,7 +2808,7 @@ pub fn write_directory(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value
             print_out(it, &out, cat(&[&s("  Deleting "), &name, &s("\n")]))?;
         }
         if pl::num_eq(&self_.get("CHANGED"), &old_changed) && pl::gt(&opt(&self_, "Verbose"), &n(2)) {
-            print_out(it, &out, cat(&[&self_.get("INDENT"), &s("  [nothing changed in "), &name, &s("]\n")]))?;
+            print_out(it, &out, cat(&[&s("    [nothing changed in "), &name, &s("]\n")]))?;
         }
     }
     ret(new_data)

@@ -3181,13 +3181,14 @@ fn write_jpeg_body(it: &mut Interp, st: &mut JpegState) -> ER<Vec<Value>> {
             }
             break 'marker; // all done parsing file
         } else if marker == 0xd9 && (is_exv || xiaomi_mess) {
-            // write EXV EOI (any trailer will be lost)
+            // write EOI
             wr!(Value::bytes(b"\xff\xd9"));
-            st.rtn_val = 1;
-            if !xiaomi_mess {
-                break 'marker;
+            if xiaomi_mess {
+                continue 'marker; // stupid Xiaomi may write APP segements after EOI
             }
-            *seg_data.borrow_mut() = s("");
+            // done writing EXV (any trailer will be lost)
+            st.rtn_val = 1;
+            break 'marker;
         } else if marker == 0x00 || marker == 0x01 || (0xd0..=0xd7).contains(&marker) {
             if verbose.truthy() && marker != 0 {
                 vout!(cat(&[&s("JPEG "), &marker_name, &s(":\n")]));
