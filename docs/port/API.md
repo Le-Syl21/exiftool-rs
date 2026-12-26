@@ -342,6 +342,13 @@ language), and an edit starts from, and is saved as, the value in the
 language. The model is tested without a window (`cargo test --features
 gui`).
 
+The pictures (`preview.rs`: the one beside the tags, the larger preview,
+the thumbnail strip) are the port's own, the root crate's GUI had none.
+They are read on two threads, each with its `ExifTool` (`binary` and
+`duplicates` on): the file itself for the MIME types the `image` crate
+decodes, else the ThumbnailImage, PreviewImage, JpgFromRaw... ExifTool
+extracts, turned as Orientation says.
+
 ## Differences with the root crate
 
 The root crate had its own readers and writers; the facade has ExifTool's.

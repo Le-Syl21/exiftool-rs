@@ -143,6 +143,7 @@ exiftool-rs-gui -lang fr
 
 **Features:**
 - Open files or folders, navigate with arrow keys
+- See the photo beside its metadata, larger with a click, and the folder's thumbnails (RAW files by their embedded preview; HEIC and AVIF only if they embed a JPEG)
 - View all metadata grouped by category
 - Double-click any writable tag to edit it
 - Copy all metadata to clipboard
@@ -163,7 +164,8 @@ from people who use them are welcome.
   test walks the accessibility tree and fails on an unnamed control.
 - **Keyboard**: everything is reachable with Tab and Enter; Ctrl+O (⌘O) opens,
   Ctrl+S (⌘S) saves, Alt+← and Alt+→ move between files (or ←, →, Home and
-  End when no field has the focus).
+  End when no field has the focus). The thumbnails are not in the Tab order:
+  these keys go through the same files.
 - **Contrast**: every text and control color of the light and dark themes
   meets WCAG 2 AA against its background (4.5:1), checked by the tests.
 

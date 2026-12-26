@@ -10,7 +10,8 @@
 //! Enter (or Space) on an editable value edits it, Enter confirms and
 //! Escape cancels; Ctrl+O opens a file, Ctrl+S saves; Alt+Left / Alt+Right
 //! (or Left / Right, Home / End when nothing has the focus) go through the
-//! files of the folder.
+//! files of the folder. The picture opens a larger preview (a click, or
+//! Enter): Left / Right go through the files there too, Escape closes it.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -21,6 +22,8 @@ static GLOBAL: rusty_alloc_api::RustyAlloc = rusty_alloc_api::RustyAlloc;
 
 #[cfg(feature = "gui")]
 mod i18n;
+#[cfg(feature = "gui")]
+mod preview;
 #[cfg(feature = "gui")]
 mod settings;
 #[cfg(feature = "gui")]
@@ -104,6 +107,9 @@ use egui::{Align, Layout, RichText, Role, WidgetInfo};
 use exiftool_rs::{ExifTool, Options, Tag};
 
 #[cfg(feature = "gui")]
+use preview::Picture;
+
+#[cfg(feature = "gui")]
 use theme::Palette;
 
 /// The mark before an editable value, and before a value edited and not
@@ -113,6 +119,17 @@ use theme::Palette;
 const EDITABLE_MARK: &str = "✏";
 #[cfg(feature = "gui")]
 const MODIFIED_MARK: &str = "●";
+
+/// The thumbnail strip: the size of a cell, and the space under the cells
+/// for the scroll bar.
+#[cfg(feature = "gui")]
+const STRIP_CELL: egui::Vec2 = egui::vec2(92.0, 70.0);
+#[cfg(feature = "gui")]
+const STRIP_BAR: f32 = 10.0;
+
+/// The narrowest window with a picture beside the tags.
+#[cfg(feature = "gui")]
+const PREVIEW_MIN_WINDOW: f32 = 640.0;
 
 #[cfg(feature = "gui")]
 struct App {
@@ -139,8 +156,12 @@ struct App {
     languages: Vec<(&'static str, &'static str)>,
     /// Status message
     status: String,
-    /// Thumbnail texture
-    thumbnail: Option<egui::TextureHandle>,
+    /// The pictures of the files
+    previews: preview::Loader,
+    /// Show the larger preview of the current file
+    show_preview: bool,
+    /// The file the thumbnail strip was last scrolled to
+    strip_at: Option<usize>,
     /// Whether fonts and visuals have been configured
     fonts_configured: bool,
     /// Writable tags for current file type (None = any tag writable)
@@ -216,7 +237,9 @@ impl App {
             lang,
             languages: i18n::AVAILABLE_LANGUAGES.to_vec(),
             status: String::new(),
-            thumbnail: None,
+            previews: preview::Loader::default(),
+            show_preview: false,
+            strip_at: None,
             fonts_configured: false,
             writable_tags: None,
             needs_resize: false,
@@ -244,6 +267,7 @@ impl App {
 
     fn open_file(&mut self, path: &std::path::Path) {
         self.files = vec![path.to_path_buf()];
+        self.strip_at = None;
         self.current = 0;
         self.load_current();
     }
@@ -311,6 +335,7 @@ impl App {
             .collect();
         files.sort();
         self.files = files;
+        self.strip_at = None;
         self.current = 0;
         if !self.files.is_empty() {
             self.load_current();
@@ -346,7 +371,6 @@ impl App {
         let path = self.files[self.current].clone();
         self.pending_edits.clear();
         self.editing = None;
-        self.thumbnail = None;
 
         // Detect file type for writable tags
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
@@ -489,6 +513,7 @@ impl App {
         let Some(path) = self.files.get(self.current) else {
             return;
         };
+        let path = path.clone();
         let path_str = path.to_string_lossy().to_string();
         // (in the current language: ExifTool takes the values back in the
         // language it shows them in)
@@ -500,6 +525,7 @@ impl App {
             Ok(_) => {
                 let n = self.pending_edits.len();
                 self.pending_edits.clear();
+                self.previews.invalidate(&path);
                 self.load_current();
                 self.status = format!("{} {}", n, self.text("saved"));
                 self.flash_until = Some(std::time::Instant::now() + std::time::Duration::from_millis(1500));
@@ -537,14 +563,18 @@ impl App {
     fn shortcuts(&mut self, ctx: &egui::Context) {
         use egui::{Key, KeyboardShortcut, Modifiers};
         let dialog_open = self.editing.is_some() || self.show_about;
-        let nothing_focused = ctx.memory(|m| m.focused()).is_none();
+        // (in the preview the arrows are the files', whatever has the focus)
+        let preview_open = self.show_preview;
+        let nothing_focused = preview_open || ctx.memory(|m| m.focused()).is_none();
         let (mut open, mut save, mut step, mut jump) = (false, false, 0isize, None);
         ctx.input_mut(|i| {
             if dialog_open {
                 return;
             }
-            open = i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::O));
-            save = i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::S));
+            if !preview_open {
+                open = i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::O));
+                save = i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::S));
+            }
             if i.consume_key(Modifiers::ALT, Key::ArrowLeft) {
                 step = -1;
             }
@@ -854,6 +884,172 @@ impl App {
         ui.put(rect.shrink(pad), image);
     }
 
+    /// The largest rectangle of the texture's proportions in `area`, in its
+    /// middle; a small picture is not enlarged more than twice.
+    fn fit(texture: &egui::TextureHandle, area: egui::Rect) -> egui::Rect {
+        let size = texture.resolution_vec2();
+        let scale = (area.width() / size.x).min(area.height() / size.y).min(2.0);
+        egui::Rect::from_center_size(area.center(), size * scale)
+    }
+
+    fn paint_texture(painter: &egui::Painter, texture: &egui::TextureHandle, rect: egui::Rect) {
+        let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+        painter.image(texture.id(), rect, uv, egui::Color32::WHITE);
+    }
+
+    /// What is shown in place of a picture: "loading", or "no preview".
+    fn no_picture(&self, ui: &mut egui::Ui, picture: &Picture, area: egui::Rect, pal: &Palette) {
+        let text = match picture {
+            Picture::Loading => self.text("loading"),
+            _ => self.text("no_preview"),
+        };
+        ui.put(area, egui::Label::new(RichText::new(text).color(pal.muted)).wrap());
+    }
+
+    /// The current file's picture, beside the tags: a button that opens the
+    /// larger preview.
+    fn preview_panel(&mut self, ui: &mut egui::Ui, pal: &Palette) {
+        let Some(path) = self.files.get(self.current).cloned() else {
+            return;
+        };
+        ui.take_available_space();
+        let area = ui.max_rect().shrink2(egui::vec2(0.0, 6.0));
+        let picture = self.previews.large(&path);
+        let Picture::Ready(texture) = &picture else {
+            let area = egui::Rect::from_min_size(area.min, egui::vec2(area.width(), area.height().min(160.0)));
+            self.no_picture(ui, &picture, area, pal);
+            return;
+        };
+        // (at the top of the panel, level with the first tags)
+        let mut rect = Self::fit(texture, area);
+        rect = rect.translate(egui::vec2(0.0, area.top() - rect.top()));
+        let response = ui.interact(rect, Self::preview_id(), egui::Sense::click());
+        let name = format!("{}: {}", self.text("preview"), path.file_name().unwrap_or_default().to_string_lossy());
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &name));
+        Self::paint_texture(ui.painter(), texture, rect);
+        if ui.memory(|m| m.has_focus(response.id)) {
+            let stroke = egui::Stroke::new(2.0, ui.visuals().selection.stroke.color);
+            ui.painter().rect_stroke(rect, 0.0, stroke, egui::StrokeKind::Outside);
+        }
+        if self.refocus == Some(response.id) {
+            response.request_focus();
+            self.refocus = None;
+        }
+        let response = response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(self.text("preview"));
+        if response.clicked() {
+            self.show_preview = true;
+        }
+    }
+
+    /// The picture's button in the panel (to give the focus back to when
+    /// the preview closes).
+    fn preview_id() -> egui::Id {
+        egui::Id::unique("preview_picture")
+    }
+
+    /// The thumbnails of the folder's files, a click goes to the file.
+    /// Returns the files in view, whose thumbnails are needed. The cells
+    /// are not in the Tab order (there may be thousands: the arrow keys and
+    /// the navigation bar go through the files).
+    fn filmstrip(&mut self, ui: &mut egui::Ui, pal: &Palette) -> Vec<std::path::PathBuf> {
+        let n = self.files.len();
+        let rtl = self.is_rtl();
+        let mut visible = Vec::new();
+        let mut clicked = None;
+        // (the wheel scrolls it, though it only goes sideways)
+        ui.style_mut().always_scroll_the_only_direction = true;
+        egui::ScrollArea::horizontal().auto_shrink(false).max_height(STRIP_CELL.y + STRIP_BAR).show_viewport(ui, |ui, view| {
+            let origin = ui.max_rect().min;
+            ui.set_width(STRIP_CELL.x * n as f32);
+            ui.set_height(STRIP_CELL.y + STRIP_BAR);
+            // the file of a place in the strip, and back (from the right in
+            // Arabic)
+            let mirrored = |i: usize| if rtl { n - 1 - i } else { i };
+            let cell = |i: usize| egui::Rect::from_min_size(origin + egui::vec2(mirrored(i) as f32 * STRIP_CELL.x, 0.0), STRIP_CELL);
+            let first = (view.min.x / STRIP_CELL.x).floor().max(0.0) as usize;
+            let last = ((view.max.x / STRIP_CELL.x).ceil().max(0.0) as usize).min(n);
+            for i in (first..last).map(mirrored) {
+                let path = &self.files[i];
+                let name = path.file_name().unwrap_or_default().to_string_lossy();
+                let current = i == self.current;
+                let rect = cell(i).shrink(2.0);
+                let response = ui.interact(rect, ui.scope_id().with(("thumbnail", i)), egui::Sense::CLICK);
+                response.widget_info(|| WidgetInfo::selected(Role::Button, true, current, &name));
+                let visuals = ui.visuals();
+                let fill = if response.hovered() { visuals.widgets.hovered.weak_bg_fill } else { visuals.faint_bg_color };
+                let selection = visuals.selection.stroke.color;
+                ui.painter().rect_filled(rect, 3.0, fill);
+                match self.previews.thumb(path) {
+                    Picture::Ready(texture) => Self::paint_texture(ui.painter(), &texture, Self::fit(&texture, rect.shrink(3.0))),
+                    // the file's type, for want of a picture
+                    Picture::Missing => {
+                        let ext = path.extension().unwrap_or_default().to_string_lossy().to_uppercase();
+                        ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, ext, egui::FontId::proportional(13.0), pal.muted);
+                    }
+                    Picture::Loading => {
+                        ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "…", egui::FontId::proportional(13.0), pal.muted);
+                    }
+                }
+                if current {
+                    ui.painter().rect_stroke(rect, 3.0, egui::Stroke::new(2.0, selection), egui::StrokeKind::Inside);
+                }
+                if response.on_hover_text(name.as_ref()).clicked() {
+                    clicked = Some(i);
+                }
+                visible.push(path.clone());
+            }
+            if self.strip_at != Some(self.current) {
+                self.strip_at = Some(self.current);
+                ui.scroll_to_rect(cell(self.current), Some(Align::Center));
+            }
+        });
+        if let Some(i) = clicked {
+            self.go_to(i);
+        }
+        visible
+    }
+
+    /// The current file's picture over the window.
+    fn preview_dialog(&mut self, ctx: &egui::Context, pal: &Palette) {
+        if !self.show_preview {
+            return;
+        }
+        let Some(path) = self.files.get(self.current).cloned() else {
+            self.show_preview = false;
+            return;
+        };
+        let mut close = false;
+        let modal = egui::Modal::new(egui::Id::unique("preview")).show(ctx, |ui| {
+            // (as large for every file, so that the window does not jump
+            // from one to the next)
+            let size = (ctx.content_rect().size() - egui::vec2(60.0, 110.0)).max(egui::vec2(200.0, 150.0));
+            ui.set_width(size.x);
+            let (area, response) = ui.allocate_exact_size(size, egui::Sense::hover());
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            match self.previews.large(&path) {
+                Picture::Ready(texture) => {
+                    response.widget_info(|| WidgetInfo::labeled(Role::Image, true, &name));
+                    Self::paint_texture(ui.painter(), &texture, Self::fit(&texture, area));
+                }
+                other => self.no_picture(ui, &other, area, pal),
+            }
+            ui.add_space(6.0);
+            Self::bar_row(ui, self.is_rtl(), |ui| {
+                if ui.button(self.text("close")).clicked() {
+                    close = true;
+                }
+                ui.add(egui::Label::new(RichText::new(name.as_ref()).strong()).truncate());
+                if self.files.len() > 1 {
+                    ui.label(RichText::new(format!("{} / {}", self.current + 1, self.files.len())).color(pal.muted));
+                }
+            });
+        });
+        if close || modal.should_close() {
+            self.show_preview = false;
+            self.refocus = Some(Self::preview_id());
+        }
+    }
+
     /// The tag table: one collapsible section per group, a row per tag.
     fn tag_table(&mut self, ui: &mut egui::Ui, pal: &Palette) {
         let groups = std::mem::take(&mut self.groups);
@@ -1157,6 +1353,7 @@ impl App {
         }
 
         self.shortcuts(&ctx);
+        self.previews.receive(&ctx);
 
         // Load icon texture once
         if self.icon_texture.is_none() {
@@ -1180,6 +1377,23 @@ impl App {
             self.status_bar(ui, &pal);
             ui.add_space(2.0);
         });
+        let mut visible = Vec::new();
+        if self.files.len() > 1 {
+            egui::Panel::bottom("filmstrip").resizable(false).show(ui, |ui| {
+                ui.add_space(4.0);
+                visible = self.filmstrip(ui, &pal);
+            });
+        }
+        let width = ui.available_width();
+        let beside = !self.files.is_empty() && width >= PREVIEW_MIN_WINDOW;
+        if beside {
+            let panel = if self.is_rtl() { egui::Panel::left("preview") } else { egui::Panel::right("preview") };
+            panel
+                .resizable(true)
+                .default_size(240.0)
+                .size_range(140.0..=width * 0.6)
+                .show(ui, |ui| self.preview_panel(ui, &pal));
+        }
         egui::CentralPanel::default().show(ui, |ui| {
             if self.files.is_empty() {
                 self.welcome(ui, &pal);
@@ -1190,6 +1404,16 @@ impl App {
 
         self.edit_dialog(&ctx, &pal);
         self.about_dialog(&ctx, &pal);
+        self.preview_dialog(&ctx, &pal);
+
+        // the pictures this frame lacked: the current file's first
+        let current = self.files.get(self.current).filter(|_| beside || self.show_preview).cloned();
+        if let Some(path) = &current {
+            visible.retain(|p| p != path);
+            visible.insert(0, path.clone());
+        }
+        self.previews.trim(&self.files, self.current, &visible);
+        self.previews.request(&ctx, current.as_deref(), &visible);
     }
 }
 
@@ -1237,6 +1461,16 @@ mod tests {
     }
 
     #[test]
+    fn the_file_name_is_shown_without_its_folder() {
+        // (joined with the system's separator: `\` on Windows)
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("images");
+        let app = App::new(Some(dir.join("Canon.jpg").to_string_lossy().into_owned()), Some("en".to_string()));
+        assert_eq!(shown(&app, "FileName").map(|s| s.1), Some("Canon.jpg".into()));
+        let shown_dir = shown(&app, "Directory").map(|s| s.1).unwrap();
+        assert_eq!(std::path::Path::new(&shown_dir), dir);
+    }
+
+    #[test]
     fn descriptions_and_values_are_exiftools_in_the_language() {
         // (as `exiftool -lang fr` prints them)
         let mut app = App::new(Some(CANON.to_string()), Some("fr".to_string()));
@@ -1266,7 +1500,7 @@ mod tests {
     #[test]
     fn every_language_of_the_selector_has_its_strings() {
         for (code, _) in i18n::AVAILABLE_LANGUAGES {
-            for key in ["open", "folder", "copy", "save", "about", "drop_start", "editable_hint", "read_only", "ok", "cancel"] {
+            for key in ["open", "folder", "copy", "save", "about", "drop_start", "editable_hint", "read_only", "ok", "cancel", "preview", "no_preview", "loading", "close"] {
                 let text = i18n::ui_text(code, key);
                 assert!(!text.is_empty() && text != key, "{code} {key}");
             }
@@ -1516,6 +1750,83 @@ mod tests {
         assert_eq!(app.window_title, "b.jpg — exiftool-rs");
     }
 
+    /// Runs the window until the pictures it shows are read.
+    fn run_until_pictures(app: &mut App, ctx: &egui::Context) -> Vec<Node> {
+        for _ in 0..600 {
+            let tree = run(app, ctx, Vec::new());
+            let ready = |p: Picture| !matches!(p, Picture::Loading);
+            let path = &app.files[app.current];
+            if ready(app.previews.large(path)) && app.files.iter().all(|f| app.files.len() == 1 || ready(app.previews.thumb(f))) {
+                return tree;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        panic!("the pictures are not read");
+    }
+
+    #[test]
+    fn a_thumbnail_goes_to_its_file() {
+        let dir = two_files("gui_strip");
+        let mut app = App::new(Some(dir.to_string_lossy().into_owned()), Some("en".to_string()));
+        let ctx = headless();
+        let tree = run_until_pictures(&mut app, &ctx);
+        assert!(app.files.iter().all(|f| matches!(app.previews.thumb(f), Picture::Ready(_))));
+        assert_eq!(app.current, 0);
+        let cell = tree.iter().find(|n| n.role == accesskit::Role::Button && n.label == "b.jpg").expect("b.jpg's thumbnail");
+        run(&mut app, &ctx, vec![click(cell)]);
+        assert_eq!(app.current, 1);
+        // from the right in Arabic: the same file still
+        app.set_language("ar");
+        let tree = run(&mut app, &ctx, Vec::new());
+        let cell = tree.iter().find(|n| n.role == accesskit::Role::Button && n.label == "a.jpg").expect("a.jpg's thumbnail");
+        run(&mut app, &ctx, vec![click(cell)]);
+        assert_eq!(app.current, 0);
+    }
+
+    #[test]
+    fn the_picture_opens_a_preview_that_goes_through_the_files() {
+        let dir = two_files("gui_preview_dialog");
+        let mut app = App::new(Some(dir.to_string_lossy().into_owned()), Some("en".to_string()));
+        let ctx = headless();
+        let tree = run_until_pictures(&mut app, &ctx);
+        let picture = tree.iter().find(|n| n.label == "Preview: a.jpg").expect("the picture");
+        assert_eq!(picture.role, accesskit::Role::Button);
+        let tree = run(&mut app, &ctx, vec![click(picture)]);
+        assert!(app.show_preview);
+        assert!(tree.iter().any(|n| n.role == accesskit::Role::Button && n.label == "Close"));
+        run(&mut app, &ctx, vec![key(egui::Key::ArrowRight)]);
+        assert_eq!((app.current, app.show_preview), (1, true));
+        run(&mut app, &ctx, vec![key(egui::Key::Escape)]);
+        assert!(!app.show_preview);
+    }
+
+    #[test]
+    fn a_file_with_no_picture_says_so() {
+        let mut app = App::new(Some("tests/images/PLUS.xmp".to_string()), Some("en".to_string()));
+        let ctx = headless();
+        let tree = run_until_pictures(&mut app, &ctx);
+        assert!(tree.iter().any(|n| n.value == "No preview"), "{tree:#?}");
+    }
+
+    #[test]
+    fn a_saved_file_has_its_picture_read_again() {
+        let dir = two_files("gui_preview_saved");
+        let mut app = App::new(Some(dir.to_string_lossy().into_owned()), Some("en".to_string()));
+        let ctx = headless();
+        run_until_pictures(&mut app, &ctx);
+        let size = |app: &App| match app.previews.large(&app.files[0]) {
+            Picture::Ready(texture) => texture.resolution(),
+            _ => panic!("no picture"),
+        };
+        let [w, h] = size(&app);
+        app.pending_edits.push(("Orientation".into(), "Rotate 90 CW".into()));
+        app.save_edits();
+        assert!(app.pending_edits.is_empty(), "{}", app.status);
+        assert!(matches!(app.previews.large(&app.files[0]), Picture::Loading));
+        run_until_pictures(&mut app, &ctx);
+        assert_eq!(size(&app), [h, w]);
+    }
+
     #[test]
     fn the_fonts_have_every_glyph_the_window_shows() {
         let mut app = App::new(None, Some("en".to_string()));
@@ -1523,10 +1834,10 @@ mod tests {
         run(&mut app, &ctx, Vec::new());
         let font = egui::FontId::proportional(14.0);
         let mut missing = Vec::new();
-        let mut texts: Vec<String> = [EDITABLE_MARK, MODIFIED_MARK, "◀", "▶", "✔", "—", "🌐", "⚙", "🌞", "🌙"].iter().map(|s| s.to_string()).collect();
+        let mut texts: Vec<String> = [EDITABLE_MARK, MODIFIED_MARK, "…", "◀", "▶", "✔", "—", "🌐", "⚙", "🌞", "🌙"].iter().map(|s| s.to_string()).collect();
         for (code, name) in i18n::AVAILABLE_LANGUAGES {
             texts.push(name.to_string());
-            for key in ["open", "folder", "copy", "save", "about", "editable_legend", "theme", "theme_system", "theme_light", "theme_dark", "language", "prev_file", "next_file", "new_value", "welcome", "pending"] {
+            for key in ["open", "folder", "copy", "save", "about", "editable_legend", "theme", "theme_system", "theme_light", "theme_dark", "language", "prev_file", "next_file", "new_value", "welcome", "pending", "preview", "no_preview", "loading", "close"] {
                 texts.push(i18n::ui_text(code, key).to_string());
             }
         }
