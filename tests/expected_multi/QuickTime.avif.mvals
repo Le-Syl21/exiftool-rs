@@ -1,0 +1,24 @@
+AV1ConfigurationVersion	1
+ChromaFormat	YUV 4:4:4
+ChromaSamplePosition	Unknown
+ColorPrimaries	BT.709
+ColorProfiles	nclx
+CompatibleBrands	avif, mif1, miaf, MA1A, tmap
+FileType	AVIF
+FileTypeExtension	avif
+HandlerType	Picture
+ImageHeight	4
+ImagePixelDepth	8 8 8
+ImageSize	4x4
+ImageSpatialExtent	4x4
+ImageWidth	4
+MIMEType	image/avif
+MajorBrand	AV1 Image File Format (.AVIF)
+MatrixCoefficients	BT.601
+MediaDataOffset	472
+MediaDataSize	121
+Megapixels	0.000016
+MinorVersion	0.0.0
+PrimaryItemReference	1
+TransferCharacteristics	sRGB or sYCC
+VideoFullRangeFlag	Full

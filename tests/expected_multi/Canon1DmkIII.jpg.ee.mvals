@@ -312,7 +312,7 @@ ToningEffectUserDef2	None
 ToningEffectUserDef3	None
 USMLensElectronicMF	Enable after one-shot AF
 UsableMeteringModes	Disable; Flags 0xf0
-UsableShootingModes	Disable; Flags 0xfc
+UsableShootingModes	Disable; Av, M, Bulb, C1, C2, C3
 UserComment	
 UserDef1PictureStyle	Standard
 UserDef2PictureStyle	Standard

@@ -7,7 +7,8 @@ CharactersWithSpaces	XML	Document
 CheckedBy	XML	Document
 Client	XML	Document
 Company	XML	Document
-CreateDate	XML	Time
+CreateDate	XMP-dcterms	Time
+CreatedType	XMP-dcterms	Other
 Creator	XMP-dc	Author
 DateCompleted	XML	Time
 Department	XML	Document
@@ -42,7 +43,8 @@ MIMEType	File	Other
 Mailstop	XML	Document
 Manager	XML	Document
 Matter	XML	Document
-ModifyDate	XML	Time
+ModifiedType	XMP-dcterms	Other
+ModifyDate	XMP-dcterms	Time
 Office	XML	Document
 Owner	XML	Author
 Pages	XML	Document

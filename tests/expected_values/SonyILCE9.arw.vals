@@ -186,11 +186,11 @@ SequenceImageNumber	1
 SequenceLength	1 file
 SequenceNumber	Single
 Sharpness	Normal
-Shutter	Mechanical (2858 5239 6643)
 ShutterCount	105978
 ShutterCount2	105978
 ShutterCount3	105978
 ShutterSpeed	1/20
+ShutterType	Mechanical (2858 5239 6643)
 SoftSkinEffect	Off
 Software	ILCE-9 v6.00
 SonyCropSize	6000 4000

@@ -258,11 +258,11 @@ SequenceNumber	Single
 Sharpness	0
 Sharpness	0
 Sharpness	Normal
-Shutter	Mechanical (2858 5239 6643)
 ShutterCount	105978
 ShutterCount2	105978
 ShutterCount3	105978
 ShutterSpeed	1/20
+ShutterType	Mechanical (2858 5239 6643)
 SoftSkinEffect	Off
 Software	ILCE-9 v6.00
 Software	ILCE-9 v6.00

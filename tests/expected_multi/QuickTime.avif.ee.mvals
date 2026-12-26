@@ -1,0 +1,34 @@
+AV1ConfigurationVersion	1
+ChromaFormat	YUV 4:4:4
+ChromaSamplePosition	Unknown
+ColorPrimaries	BT.2020, BT.2100
+ColorPrimaries	BT.709
+ColorPrimaries	Unspecified
+ColorProfiles	nclx
+ColorProfiles	nclx
+ColorProfiles	nclx
+CompatibleBrands	avif, mif1, miaf, MA1A, tmap
+FileType	AVIF
+FileTypeExtension	avif
+HandlerType	Picture
+ImageHeight	4
+ImagePixelDepth	8 8 8
+ImageSize	4x4
+ImageSpatialExtent	4x4
+ImageWidth	4
+MIMEType	image/avif
+MajorBrand	AV1 Image File Format (.AVIF)
+MatrixCoefficients	BT.2020 non-constant luminance, BT.2100 YCbCr
+MatrixCoefficients	BT.601
+MatrixCoefficients	Unspecified
+MediaDataOffset	472
+MediaDataSize	121
+Megapixels	0.000016
+MinorVersion	0.0.0
+PrimaryItemReference	1
+TransferCharacteristics	SMPTE ST 2084, ITU BT.2100 PQ
+TransferCharacteristics	Unspecified
+TransferCharacteristics	sRGB or sYCC
+VideoFullRangeFlag	Full
+VideoFullRangeFlag	Full
+VideoFullRangeFlag	Full

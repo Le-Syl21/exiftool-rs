@@ -194,11 +194,11 @@ SequenceImageNumber	Sony	Image
 SequenceLength	Sony	Image
 SequenceNumber	Sony	Camera
 Sharpness	ExifIFD	Camera
-Shutter	Sony	Image
 ShutterCount	Sony	Image
 ShutterCount2	Sony	Image
 ShutterCount3	Sony	Image
 ShutterSpeed	Composite	Image
+ShutterType	Sony	Image
 SoftSkinEffect	Sony	Camera
 Software	IFD0	Image
 SonyCropSize	SubIFD	Image

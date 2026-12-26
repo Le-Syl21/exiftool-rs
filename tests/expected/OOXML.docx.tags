@@ -8,6 +8,7 @@ CheckedBy
 Client
 Company
 CreateDate
+CreatedType
 Creator
 DateCompleted
 Department
@@ -42,6 +43,7 @@ MIMEType
 Mailstop
 Manager
 Matter
+ModifiedType
 ModifyDate
 Office
 Owner
