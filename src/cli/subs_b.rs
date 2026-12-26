@@ -246,12 +246,24 @@ fn process_files(it: &mut Interp, a: Vec<Value>, _want: Want) -> ER<Vec<Value>> 
 //------------------------------------------------------------------------------
 // Scan directory for image files
 // Inputs: 0) ExifTool ref, 1) directory name, 2) list ref to return file names
+//         3) lookup for ID's of directories already processed
 fn scan_dir(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>> {
     pl::local_topic(it, |it| scan_dir_body(it, a, want))
 }
 
 fn scan_dir_body(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>> {
-    let (et, mut dir, list) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
+    let (et, mut dir, list, mut done_dir) = (arg(&a, 0), arg(&a, 1), arg(&a, 2), arg(&a, 3));
+    let stat = builtin(it, "stat $dir", &[("dir", dir.clone())], &[], Want::List)?.0;
+    if arg(&stat, 1).truthy() {
+        let id = cat(&[&b(&stat[0]), b":", &b(&stat[1])]);
+        if !done_dir.truthy() {
+            done_dir = Value::new_hash();
+        } else if done_dir.get(b(&id)).truthy() {
+            pl::call(it, "main::Warning", vec![et.clone(), cat(&[b"Skipping directory cycle - ", &b(&dir), b"\n"])])?;
+            return pl::ret_nothing(want);
+        }
+        done_dir.set(b(&id), n(1));
+    }
     let mut file_list: Vec<Value> = Vec::new();
     let (mut done, mut utf8_name, mut win_surrogate, mut end_this_dir) = (Value::Undef, false, false, false);
     let enc = pl::method(it, &et, "Options", vec![s("CharsetFileName")])?;
@@ -352,7 +364,7 @@ fn scan_dir_body(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>> {
             if ignore.get(b(&file)).truthy() || (ignore.get("SYMLINKS").truthy() && is_symlink(&path)) {
                 continue;
             }
-            scan_dir(it, vec![et.clone(), path.clone(), list.clone()], Want::Void)?;
+            scan_dir(it, vec![et.clone(), path.clone(), list.clone(), done_dir.clone()], Want::Void)?;
             if lex(it, "end").truthy() {
                 break;
             }
