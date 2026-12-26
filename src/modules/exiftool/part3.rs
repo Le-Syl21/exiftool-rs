@@ -2057,7 +2057,7 @@ pub fn process_binary_data(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<V
                 if g(&tag_info).is_undef() {
                     continue;
                 }
-                // $entry = offset of value relative to directory start (or end if negative)
+                // $entry = offset of value relative to directory start (or ignore if negative)
                 let mut entry = pl::add(&pl::mul(&pl::int(&index_v), &g(&increment)), &g(&var_size));
                 if pl::lt(&entry, &n(0)) {
                     entry = pl::add(&entry, &g(&size));
@@ -2104,7 +2104,7 @@ pub fn process_binary_data(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<V
         let mut ti = g(&tag_info);
         // get relative offset of this entry
         let entry = cell(pl::add(&pl::mul(&pl::int(&index_v), &g(&increment)), &g(&var_size)));
-        // allow negative indices to represent bytes from end
+        // allow negative indices to represent bytes relative to end
         if pl::lt(&g(&entry), &n(0)) {
             s(&entry, pl::add(&g(&entry), &g(&size)));
             if pl::lt(&g(&entry), &n(0)) {
@@ -2320,7 +2320,10 @@ pub fn process_binary_data(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<V
                 s(&len, g(&more));
             }
             let start = pl::add(&g(&entry), &g(&dir_start));
-            let extra = if g(&mask).truthy() { pl::sprintf(", mask 0x%.2x", &[g(&mask)]) } else { Value::Undef };
+            let mut extra = if g(&mask).truthy() { pl::sprintf(", mask 0x%.2x", &[g(&mask)]) } else { pl::s("") };
+            if !pl::num_eq(&g(&index), &g(&entry)) {
+                extra = pl::concat(&extra, &pl::sprintf(", offset 0x%.4x", &[g(&entry)]));
+            }
             let args = vec![
                 g(&index),
                 ti.clone(),
@@ -2563,7 +2566,7 @@ pub fn do_process_tiff(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value
         } else {
             self_.delete("EXIF_DATA"); // create from scratch;
         }
-        if self_.path(&["OPTIONS", "Verbose"]).truthy() && pl::gt(&len_of(&self_.get("INDENT")), &n(2)) {
+        if self_.path(&["OPTIONS", "Verbose"]).truthy() && pl::gt(&len_of(&self_.get("INDENT")), &n(2)) && !outfile.truthy() {
             verbose_dir(it, vec![self_.clone(), pl::s("TIFF")], Want::Void)?;
         }
     } else if outfile.truthy() {
@@ -3254,11 +3257,7 @@ fn process_jpeg_impl(it: &mut Interp, a: Vec<Value>) -> ER<Value> {
                 }
             }
             // ignore any extra junk between segments in the Xiaomi mess
-            if skipped.truthy() && xiaomi_mess && (mk(&next_marker, 0) || mk(&next_marker, -1) || {
-                pl::at(7391);
-                pl::warn_uninit(it, &marker, "$marker", "numeric eq (==)")?;
-                mk(&marker, 0)
-            }) {
+            if skipped.truthy() && xiaomi_mess && (mk(&next_marker, 0) || mk(&next_marker, -1) || !marker.is_undef() && mk(&marker, 0)) {
                 skipped = n(0);
             }
             // read segment data if it exists

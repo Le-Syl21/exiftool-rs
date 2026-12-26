@@ -3057,15 +3057,24 @@ pub fn done_extract(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>
         let up = opts.get("UserParam");
         let mut keys: Vec<Value> = up.keys().into_iter().map(Value::Str).collect();
         keys.sort_by(ops::str_cmp);
-        for k in keys {
-            if !re("#$", "").is_match(&k) {
+        for param in keys {
+            if !re("#$", "").is_match(&param) {
                 continue;
             }
             if do_msg.truthy() {
                 pl::method(it, &slf, "VPrint", vec![n(0), pl::s("UserParam tags:\n")])?;
                 do_msg = Value::Undef;
             }
-            pl::method(it, &slf, "HandleTag", vec![table.clone(), k.clone(), up.get(k.to_bytes())])?;
+            // normalize case of user param to match existing tag
+            let tag_info = table.get_or_new_hash(param.to_bytes());
+            let lc_name = lc(&tag_info.get("Name"));
+            for k in slf.get("VALUE").keys().into_iter().map(Value::Str) {
+                if lc(&k).to_bytes() == lc_name.to_bytes() {
+                    tag_info.set("Name", k);
+                    break;
+                }
+            }
+            pl::method(it, &slf, "HandleTag", vec![table.clone(), param.clone(), up.get(param.to_bytes())])?;
         }
     }
     if opts.get("Composite").truthy() && (!opts.get("FastScan").truthy() || pl::lt(&opts.get("FastScan"), &n(5))) {
@@ -3464,7 +3473,7 @@ pub fn exists(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     } else if writing.truthy() {
         // (named pipes already exist, but we pretend that they don't
         //  so we will be able to write them, so test for pipe with -p)
-        return ret(perl_scalar(it, "-e $file and not -p $file", &[("file", file)])?);
+        return ret(perl_scalar(it, "(-e $file or -l $file) and not -p $file", &[("file", file)])?);
     } else {
         return ret(perl_scalar(it, "-e $file", &[("file", file)])?);
     }

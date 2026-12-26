@@ -1417,7 +1417,7 @@ fn join(sep: &Value, list: &[Value]) -> Value {
 /// Get tag value
 /// Inputs: 0) ExifTool object reference
 ///         1) tag key or tag name with optional group names (case insensitive)
-///            (or flattened tagInfo for getting field values, not part of public API)
+///            (or flattened tagInfo ref for getting field values, not part of public API)
 ///         2) [optional] Value type: PrintConv, ValueConv, Both, Raw, Bin or Rational, the
 ///            default is PrintConv or ValueConv, depending on the PrintConv option setting
 ///         3) raw field value (not part of public API)
@@ -1435,66 +1435,9 @@ fn get_value_body(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>> 
     let mut both = Value::Undef;
     let raw_value = self_.get("VALUE");
 
-    // get specific tag key if tag has a group name
-    if let Some(c) = re(r"^(.*):(.+)", "").m(&tag) {
-        let (gp, mut tg) = (cap(&c, 1), cap(&c, 2));
-        let mut keys_: Vec<Value> = Vec::new();
-        if raw_value.get(tg.to_bytes()).is_undef() {
-            pl::at(3455);
-            let m = grep_first_ci(&tg, &keys(&raw_value))?;
-            if m.truthy() {
-                tg = m;
-            }
-        }
-        // build list of tag keys in the order of priority (no index
-        // is top priority, otherwise higher index is higher priority)
-        let mut key = tg.clone();
-        let d = viv(&self_, "DUPL_TAG").get(tg.to_bytes());
-        let mut i = if d.truthy() { d } else { n(0) };
-        loop {
-            if !raw_value.get(key.to_bytes()).is_undef() {
-                keys_.push(key.clone());
-            }
-            if pl::le(&i, &n(0)) {
-                break;
-            }
-            key = pl::concat(&tg, &pl::concat(&pl::s(" ("), &pl::concat(&i, &pl::s(")"))));
-            i = pl::sub(&i, &n(1));
-        }
-        if !keys_.is_empty() {
-            key = pl::method(it, &self_, "GroupMatches", vec![gp, Value::new_array(keys_)])?;
-            if key.truthy() {
-                tag = key;
-            }
-        }
-    } else if raw_value.get(tag.to_bytes()).is_undef() && !re(r" ", "").is_match(&tag) {
-        // fix case of tag name
-        if raw_value.get(tag.to_bytes()).is_undef() {
-            pl::at(3472);
-            let m = grep_first_ci(&tag, &keys(&raw_value))?;
-            if m.truthy() {
-                tag = m;
-            }
-        }
-    }
-    // figure out what conversions to do
-    if type_.truthy() {
-        if pl::str_eq(&type_, "Rational") {
-            return ret(viv(&viv(&self_, "TAG_EXTRA"), tag.to_bytes()).get("Rational"));
-        }
-        if pl::str_eq(&type_, "Bin") {
-            return ret(viv(&viv(&self_, "TAG_EXTRA"), tag.to_bytes()).get("BinVal"));
-        }
-    } else {
-        type_ = if self_.get("OPTIONS").get("PrintConv").truthy() { pl::s("PrintConv") } else { pl::s("ValueConv") };
-    }
+    let mut value;
 
-    // start with the raw value
-    let mut value = raw_value.get(tag.to_bytes());
-    if value.is_undef() {
-        if !tag.is_ref() {
-            return pl::ret_nothing(want);
-        }
+    if tag.is_ref() {
         // get the value of a structure field
         tag_info = tag.clone();
         tag = tag_info.get("Name");
@@ -1507,6 +1450,62 @@ fn get_value_body(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>> 
             }
         }
     } else {
+        // get specific tag key if tag has a group name
+        if let Some(c) = re(r"^(.*):(.+)", "").m(&tag) {
+            let (gp, mut tg) = (cap(&c, 1), cap(&c, 2));
+            let mut keys_: Vec<Value> = Vec::new();
+            if raw_value.get(tg.to_bytes()).is_undef() {
+                pl::at(3470);
+                let m = grep_first_ci(&tg, &keys(&raw_value))?;
+                if m.truthy() {
+                    tg = m;
+                }
+            }
+            // build list of tag keys in the order of priority (no index
+            // is top priority, otherwise higher index is higher priority)
+            let mut key = tg.clone();
+            let d = viv(&self_, "DUPL_TAG").get(tg.to_bytes());
+            let mut i = if d.truthy() { d } else { n(0) };
+            loop {
+                if !raw_value.get(key.to_bytes()).is_undef() {
+                    keys_.push(key.clone());
+                }
+                if pl::le(&i, &n(0)) {
+                    break;
+                }
+                key = pl::concat(&tg, &pl::concat(&pl::s(" ("), &pl::concat(&i, &pl::s(")"))));
+                i = pl::sub(&i, &n(1));
+            }
+            if !keys_.is_empty() {
+                key = pl::method(it, &self_, "GroupMatches", vec![gp, Value::new_array(keys_)])?;
+                if key.truthy() {
+                    tag = key;
+                }
+            }
+        } else if raw_value.get(tag.to_bytes()).is_undef() && !re(r" ", "").is_match(&tag) {
+            // fix case of tag name
+            if raw_value.get(tag.to_bytes()).is_undef() {
+                let lc_tag = lc(&tag);
+                if let Some(k) = keys(&raw_value).into_iter().find(|k| lc(k).to_bytes() == lc_tag.to_bytes()) {
+                    tag = k;
+                }
+            }
+        }
+        // figure out what conversions to do
+        if type_.truthy() {
+            if pl::str_eq(&type_, "Rational") {
+                return ret(viv(&viv(&self_, "TAG_EXTRA"), tag.to_bytes()).get("Rational"));
+            }
+            if pl::str_eq(&type_, "Bin") {
+                return ret(viv(&viv(&self_, "TAG_EXTRA"), tag.to_bytes()).get("BinVal"));
+            }
+        } else {
+            type_ = if self_.get("OPTIONS").get("PrintConv").truthy() { pl::s("PrintConv") } else { pl::s("ValueConv") };
+        }
+        value = raw_value.get(tag.to_bytes());
+        if value.is_undef() {
+            return pl::ret_nothing(want);
+        }
         tag_info = viv(&self_, "TAG_INFO").get(tag.to_bytes());
         if tag_info.get("Struct").truthy() && value.is_ref() {
             // must load XMPStruct.pl just in case (should already be loaded if
@@ -1637,7 +1636,7 @@ fn get_value_body(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>> 
         loop {
             if !conv.is_undef() {
                 // get values of required tags if this is a Composite tag
-                if ref_of(&val) == "HASH" && val_a.borrow().is_empty() {
+                if ref_of(&val) == "HASH" && val_a.borrow().is_empty() && tag_info.get("IsComposite").truthy() {
                     // disable escape of source values so we don't double escape them
                     let old_escape = self_.get("ESCAPE_PROC");
                     self_.delete("ESCAPE_PROC");
@@ -1647,7 +1646,7 @@ fn get_value_body(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>> 
                     options.delete("Filter");
                     for k in keys(&val) {
                         let vk = val.get(k.to_bytes());
-                        if vk.is_undef() {
+                        if vk.is_undef() || vk.is_ref() {
                             continue;
                         }
                         let idx = k.to_i64().max(0) as usize;
