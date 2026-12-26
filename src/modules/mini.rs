@@ -49,7 +49,7 @@ fn eval_require(it: &mut Interp, what: &str) -> ER<bool> {
 }
 
 //------------------------------------------------------------------------------
-/// Get bits from current position in data block
+/// Get bits from current position in data block (most-significant bit first)
 /// Inputs: 0) Bits object (Pos,DataPt,Vars,ExifTool), 1) number of bits to read,
 ///         2) tag id (undef to skip bits)
 /// Returns: true on success and stores as tag in $$bits{Vars} and as an ExifTool
@@ -77,7 +77,7 @@ fn get_bits_rs(it: &mut Interp, bits: &Value, mut num: i64, id: &Value) -> ER<Va
     loop {
         let mut nb = num;
         if nb + b > 8 {
-            nb = 8 - b; // num bits available in this byte
+            nb = 8 - b; // limit to num bits available in this byte
         }
         let mask = 0xff >> b;
         let shft = 8 - nb - b;
@@ -101,7 +101,7 @@ fn get_bits_rs(it: &mut Interp, bits: &Value, mut num: i64, id: &Value) -> ER<Va
 }
 
 //------------------------------------------------------------------------------
-/// Set bits at current position in data block
+/// Set bits at current position in data block (most-significant bit first)
 /// Inputs: 0) Bits object (Pos,DataPt,Vars), 1) number of bits to set,
 ///         2) tag id (undef to zero bits)
 /// Returns: true on success and writes the bit stream to DataPt
@@ -123,7 +123,7 @@ pub fn set_bits(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
             nb = 8 - b; // num bits to write in this byte
         }
         num -= nb; // num bits remaining to write
-        let mask = 0xff >> (8 - nb); // mask for bits to use
+        let mask = 0xff >> (8 - nb); // mask for bits to set
         // add bits to current byte
         byte |= ((val >> num) & mask) << (8 - nb - b);
         if (i as usize) < data.len() {
