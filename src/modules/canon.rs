@@ -579,10 +579,12 @@ pub fn canon_ev(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 /// Convert number to Canon hex-based EV (modulo 0x20)
 /// Inputs: 0) number
 /// Returns: Canon EV code
-pub fn canon_ev_inv(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
+pub fn canon_ev_inv(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let mut num = arg(&a, 0);
     let sign;
     // temporarily make the number positive
+    pl::at(11970);
+    pl::warn_num(it, &num, "$num", "numeric lt (<)")?;
     if pl::lt(&num, &n(0)) {
         num = pl::neg(&num);
         sign = n(-1);

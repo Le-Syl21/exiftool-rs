@@ -271,8 +271,10 @@ pub fn pentax_ev(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 /// Convert number to Pentax hex-based EV (modulo 8)
 /// Inputs: 0) number
 /// Returns: Pentax EV code
-pub fn pentax_ev_inv(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
+pub fn pentax_ev_inv(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let num = arg(&a, 0);
+    pl::at(6973);
+    pl::warn_num(it, &num, "$num", "multiplication (*)")?;
     let mut val = pl::mul(&num, &n(8));
     // extra fudging makes sure 0.3 and 0.33333 both round up to 3, etc
     let sign = if pl::lt(&num, &n(0)) { n(-1) } else { n(1) };
