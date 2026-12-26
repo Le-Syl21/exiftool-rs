@@ -1,105 +1,124 @@
 name: Upstream drift
 
-# Detects what upstream ExifTool has gained and this port has not. Why: Garmin
-# FIT support landed in 13.56 (April 2026) and went unnoticed for six releases,
-# then turned up by accident. Nothing flagged it.
+# Says when ExifTool publishes a release this port does not follow yet: every
+# day, one issue for all the releases to catch up with, updated (with a comment,
+# hence a mail) once per new release and silent in between.
 #
-# Two signals, deliberately kept apart:
-#
-#  1. Test corpus — a file that appeared in upstream t/images/. STRONG signal:
-#     when ExifTool gains a format, it adds that format's test file. It is also
-#     the only one that would have caught Garmin FIT, because the extension
-#     signal is blind there: this port already maps .fit to FITS (an unrelated
-#     astronomy format), so the extension was present on both sides.
-#
-#  2. Extensions — a diff of `exiftool -listf` against `exiftool-rs -listf`.
-#     WEAK and noisy signal: it also lists everything we will never port.
-#     Useful only for spotting a format that came without a test file.
+# It used to run once a month and to look only for new test images. Five
+# releases, a security update among them, came out in December 2026 between two
+# runs. Nothing is built here: the version, the release notes and the subs to
+# port are read from ExifTool's sources, in less than a minute.
 on:
   schedule:
-    - cron: '0 6 1 * *'      # the 1st of every month
+    - cron: '17 6 * * *'     # every day
   workflow_dispatch:
 
 permissions:
   contents: read
   issues: write
 
+concurrency:
+  group: upstream-drift
+
 jobs:
   drift:
     runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      LC_ALL: C.UTF-8
     steps:
       - uses: actions/checkout@v7
 
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4  # stable
-        with:
-          toolchain: stable
-
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
-
-      - name: Check out upstream ExifTool
-        run: git clone -q --depth 1 https://github.com/exiftool/exiftool.git /tmp/exiftool
-
-      - name: Compare
-        id: diff
+      - name: Is there a newer ExifTool?
+        id: version
         run: |
           set -euo pipefail
-          export LC_ALL=C
+          ported=$(sed -n 's/^pub const EXIFTOOL_VERSION: &str = "\(.*\)";/\1/p' src/api/mod.rs)
+          upstream=$(git ls-remote --tags --refs https://github.com/exiftool/exiftool.git \
+            | sed -n 's,.*refs/tags/\([0-9][0-9]*\.[0-9][0-9]*\)$,\1,p' | sort -V | tail -1)
+          test -n "$ported" && test -n "$upstream"
+          echo "ExifTool $upstream, ported here: $ported" | tee -a "$GITHUB_STEP_SUMMARY"
+          newest=$(printf '%s\n%s\n' "$ported" "$upstream" | sort -V | tail -1)
 
-          upstream_ver=$(cd /tmp/exiftool && perl exiftool -ver)
-          ported_ver=$(sed -n 's/^pub const EXIFTOOL_VERSION: &str = "\(.*\)";/\1/p' src/api/mod.rs)
+          # The issue holds the version it speaks of in its title
+          prefix="ExifTool to catch up with:"
+          gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 200 --json number,title \
+            --jq ".[] | select(.title | startswith(\"$prefix\")) | \"\(.number)\t\(.title)\"" | head -1 > issue.txt
+          title="$prefix $upstream (ported here: $ported)"
+          if [ "$newest" = "$ported" ] || [ "$(cut -f2 issue.txt)" = "$title" ]; then
+            echo "Nothing new to say." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "new=yes"
+            echo "ported=$ported"
+            echo "upstream=$upstream"
+            echo "title=$title"
+            echo "issue=$(cut -f1 issue.txt)"
+          } >> "$GITHUB_OUTPUT"
 
-          ls /tmp/exiftool/t/images/ | sort > /tmp/up-corpus.txt
-          ls tests/images/           | sort > /tmp/my-corpus.txt
-          comm -23 /tmp/up-corpus.txt /tmp/my-corpus.txt > /tmp/new-files.txt || true
+      - name: What it changes
+        if: steps.version.outputs.new == 'yes'
+        env:
+          PORTED: ${{ steps.version.outputs.ported }}
+          UPSTREAM: ${{ steps.version.outputs.upstream }}
+        run: |
+          set -euo pipefail
+          mkdir -p target/drift
+          for v in "$PORTED" "$UPSTREAM"; do
+            curl -fsSL "https://github.com/exiftool/exiftool/archive/refs/tags/$v.tar.gz" | tar xz -C target/drift
+          done
+          old="target/drift/exiftool-$PORTED" new="target/drift/exiftool-$UPSTREAM"
 
-          cargo build --release --quiet --bin exiftool-rs
-          (cd /tmp/exiftool && perl exiftool -listf) | tail -n +2 | tr ' ' '\n' | grep . | sort -u > /tmp/up-ext.txt
-          ./target/release/exiftool-rs -listf        | tail -n +2 | tr ' ' '\n' | grep . | sort -u > /tmp/my-ext.txt
-          comm -23 /tmp/up-ext.txt /tmp/my-ext.txt > /tmp/new-ext.txt || true
+          # The release notes, from the newest down to the release ported here
+          awk -v stop="Version $PORTED" '/ - Version [0-9]/ { on = 1; if (index($0, stop)) exit } on' \
+            "$new/Changes" > target/drift/changes.txt
+          python3 -I scripts/upgrade_diff.py "$old" "$new" > target/drift/subs.txt
+          ls "$new/t/images" | sort > target/drift/images.txt
+          ls tests/images | sort | comm -23 target/drift/images.txt - > target/drift/new-images.txt
 
           {
-            echo "## Upstream ExifTool: \`$upstream_ver\` — ported here: \`$ported_ver\`"
-            echo
-            if [ -s /tmp/new-files.txt ]; then
-              echo "### 🔴 Test files present upstream, missing here"
+            echo "ExifTool **$UPSTREAM** is out, the port follows **$PORTED**."
+            if grep -qi 'security' target/drift/changes.txt; then
               echo
-              echo "When ExifTool gains a format, it adds that format's test file."
-              echo "Each line here is most likely new coverage to port."
-              echo
-              echo '```'
-              cat /tmp/new-files.txt
-              echo '```'
-            else
-              echo "### ✅ Test corpus is in step with upstream"
+              echo "**The release notes mention a security update.**"
             fi
             echo
-            echo "<details><summary>Extensions declared upstream and not here ($(wc -l < /tmp/new-ext.txt))</summary>"
+            echo "- Subs to port: $(grep -cE '^  (changed|added|removed) ' target/drift/subs.txt || true), listed below. The tables come with the dumps (docs/port/UPGRADING.md)."
+            echo "- Test images missing here: $(tr '\n' ' ' < target/drift/new-images.txt | sed 's/^$/none/')"
             echo
-            echo "File types added upstream since the release ported here. The port runs"
-            echo "ExifTool's own modules, so it declares every type of the release it follows:"
-            echo "these arrive with the next upgrade (docs/port/UPGRADING.md)."
+            echo "<details><summary>Release notes</summary>"
             echo
-            echo '```'
-            tr '\n' ' ' < /tmp/new-ext.txt | fold -sw 76
-            echo '```'
+            # (in a code block: their "#123" are ExifTool's issues, not ours)
+            echo '~~~text'
+            head -c 30000 target/drift/changes.txt
+            echo
+            echo '~~~'
+            echo
             echo "</details>"
-          } > /tmp/report.md
-
-          if [ -s /tmp/new-files.txt ]; then echo "drift=yes" >> "$GITHUB_OUTPUT"; else echo "drift=no" >> "$GITHUB_OUTPUT"; fi
+            echo
+            echo "<details><summary>Subs</summary>"
+            echo
+            echo '~~~text'
+            grep -E '^(exiftool|lib/|  (changed|added|removed) )' target/drift/subs.txt | grep -v 'data only' | head -c 25000 || true
+            echo
+            echo '~~~'
+            echo
+            echo "</details>"
+          } > target/drift/report.md
+          cat target/drift/report.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Open or update the issue
-        if: steps.diff.outputs.drift == 'yes'
+        if: steps.version.outputs.new == 'yes'
         env:
-          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ steps.version.outputs.title }}
+          UPSTREAM: ${{ steps.version.outputs.upstream }}
+          ISSUE: ${{ steps.version.outputs.issue }}
         run: |
           set -euo pipefail
-          title="Upstream drift: new ExifTool test files are not covered here"
-          existing=$(gh issue list --state open --search "$title in:title" --json number -q '.[0].number' || true)
-          if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body-file /tmp/report.md
+          if [ -n "$ISSUE" ]; then
+            gh issue edit "$ISSUE" --title "$TITLE" --body-file target/drift/report.md
+            gh issue comment "$ISSUE" --body "ExifTool $UPSTREAM is out too: the description above is up to date."
           else
-            gh issue create --title "$title" --body-file /tmp/report.md
+            gh issue create --title "$TITLE" --body-file target/drift/report.md
           fi
-
-      - name: Summary
-        run: cat /tmp/report.md >> "$GITHUB_STEP_SUMMARY"
