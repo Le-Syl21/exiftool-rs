@@ -4,6 +4,8 @@ All notable changes to `exiftool-rs` are documented here.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-26
+
 ### Changed
 
 - The port follows ExifTool 13.71 (from 13.66): every change of ExifTool 13.67 to 13.71,
