@@ -641,6 +641,8 @@ pub fn parse_item_location(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<V
     let nlen = ops::bit_and(&ops::shift_right(&siz, &n(8)), &n(0x0f));
     let nbas = ops::bit_and(&ops::shift_right(&siz, &n(4)), &n(0x0f));
     let nind = ops::bit_and(&siz, &n(0x0f));
+    let msg = cat(&[&et.get("INDENT"), &s("  Byte sizes: base="), &nbas, &s(", offset="), &noff, &s(", len="), &nlen, &s(", idx="), &nind, &s("\n")]);
+    m(it, &et, "VPrint", vec![n(1), msg])?;
     let num;
     let mut pos;
     if pl::lt(&ver, &n(2)) {
@@ -702,13 +704,18 @@ pub fn parse_item_location(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<V
                 return pl::ret_undef();
             }
             if verbose.truthy() {
+                let idx = if !extent_index.is_undef() { pl::sprintf(" idx=0x%x", std::slice::from_ref(&extent_index)) } else { s("") };
                 let cm = item.get("ConstructionMethod");
                 let cm = if cm.is_undef() { s("") } else { cm };
-                let tail = pl::sprintf(" base=0x%x offset=0x%x len=0x%x\n", &[item.get("BaseOffset"), extent_offset.clone(), extent_length.clone()]);
+                let fmt = cat(&[&s(" base=0x%x offset=0x%x len=0x%x"), &idx, &s("\n")]);
+                let tail = pl::sprintf_v(&fmt, &[item.get("BaseOffset"), extent_offset.clone(), extent_length.clone()]);
                 let head = cat(&[&et.get("INDENT"), &s("  Item "), &id, &s(": const_meth=")]);
                 m(it, &et, "VPrint", vec![n(1), head, cm, tail])?;
             }
             extents.push(Value::new_array(vec![extent_index.clone(), extent_offset.clone(), extent_length.clone(), nlen.clone(), pl::sub(&pos, &nlen)]));
+            if !nlen.truthy() {
+                break; // can only be 1 item with the full extent
+            }
             j = pl::add(&j, &n(1));
         }
         // save item location information keyed on 1-based item ID:
@@ -916,6 +923,30 @@ pub fn parse_item_prop_assoc(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec
         last_id = id;
         i = pl::add(&i, &n(1));
     }
+    pl::ret_undef()
+}
+
+/// Parse alternatives (altr) box for verbose output
+/// Inputs: 0) altr data, 1) ExifTool ref
+/// Returns: undef
+pub fn parse_alternatives(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
+    let (val, et) = (arg(&a, 0), arg(&a, 1));
+    let len = pl::length(&val);
+    if !(et.path(&["OPTIONS", "Verbose"]).truthy() && pl::gt(&len, &n(12))) {
+        return pl::ret_undef();
+    }
+    let vp = pl::sref(val.clone());
+    let num = get32u(it, &vp, n(8))?;
+    if pl::gt(&pl::add(&n(12), &pl::mul(&n(4), &num)), &len) {
+        return pl::ret_undef();
+    }
+    let id = get32u(it, &vp, n(4))?;
+    let mut alt = Vec::new();
+    for i in 0..num.to_i64() {
+        alt.push(get32u(it, &vp, n(12 + 4 * i))?);
+    }
+    let msg = cat(&[&et.get("INDENT"), &s("  Group "), &id, &s(" alternatives: "), &pl::join(" ", &alt), &s("\n")]);
+    m(it, &et, "VPrint", vec![n(1), msg])?;
     pl::ret_undef()
 }
 
@@ -1714,6 +1745,9 @@ fn identify_trailers_impl(it: &mut Interp, raf: &Value) -> ER<Value> {
             len = if cap(&c, 2).eq_str("\x04") { get32u(it, &bp, n(34))? } else { get64u(it, &bp, n(30))? };
             scalar(part2::set_byte_order(it, vec![old_order], Want::Scalar))?;
         } else {
+            break;
+        }
+        if !len.truthy() {
             break;
         }
         // 0) trailer type, 1) trailer start, 2) trailer length, 3) pointer to next trailer
@@ -2870,6 +2904,7 @@ pub fn register(it: &mut Interp) {
     it.define_native("Image::ExifTool::QuickTime::ParseContentDescribes", parse_content_describes);
     it.define_native("Image::ExifTool::QuickTime::ParseItemInfoEntry", parse_item_info_entry);
     it.define_native("Image::ExifTool::QuickTime::ParseItemPropAssoc", parse_item_prop_assoc);
+    it.define_native("Image::ExifTool::QuickTime::ParseAlternatives", parse_alternatives);
     it.define_native("Image::ExifTool::QuickTime::HandleItemInfo", handle_item_info);
     it.define_native("Image::ExifTool::QuickTime::EEWarn", ee_warn);
     it.define_native("Image::ExifTool::QuickTime::QuickTimeFormat", quick_time_format);

@@ -766,6 +766,56 @@ pub fn write_keys(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     ret(new_data) // return updated Keys box
 }
 
+/// Get lookup for ID's used in group list (ref github543)
+/// Inputs: 0) data ref, 1) grpl BoxPos
+/// Returns: hash ref for ID lookup, or undef for an invalid box
+pub fn group_ids(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
+    ret(group_ids_v(it, &arg(&a, 0), &arg(&a, 1))?)
+}
+
+fn group_ids_v(it: &mut Interp, data_pt: &Value, box_: &Value) -> ER<Value> {
+    let ids = Value::new_hash();
+    if !box_.truthy() {
+        return Ok(ids);
+    }
+    let (mut pos, size) = (box_.at(0), box_.at(1));
+    let end = pl::add(&pos, &size);
+    // get position of grpl contents (skipping extended size if necessary)
+    pos = pl::add(&pos, &n(if pl::num_eq(&get32u(it, data_pt, pos.clone())?, &n(1)) { 16 } else { 8 }));
+    while pl::lt(&pos, &end) {
+        if pl::gt(&pl::add(&pos, &n(8)), &end) {
+            return Ok(Value::Undef);
+        }
+        let mut len = get32u(it, data_pt, pos.clone())?;
+        pl::at(533);
+        let type_ = pl::substr(&pl::sderef(data_pt)?, pl::add(&pos, &n(4)).to_i64(), Some(4));
+        let mut hdr = n(8);
+        if pl::num_eq(&len, &n(1)) {
+            // extended size?
+            if pl::gt(&pl::add(&pos, &n(16)), &end) {
+                return Ok(Value::Undef);
+            }
+            len = get64u(it, data_pt, pl::add(&pos, &n(8)))?;
+            hdr = n(16);
+        }
+        if pl::lt(&len, &hdr) || pl::gt(&pl::add(&pos, &len), &end) {
+            return Ok(Value::Undef);
+        }
+        if !(pl::str_eq(&type_, "free") || pl::str_eq(&type_, "skip")) {
+            if pl::str_eq(&type_, "uuid") {
+                hdr = pl::add(&hdr, &n(16));
+            }
+            if pl::gt(&pl::add(&hdr, &n(12)), &len) {
+                return Ok(Value::Undef);
+            }
+            let id = get32u(it, data_pt, pl::add(&pl::add(&pos, &hdr), &n(4)))?;
+            ids.set(id.to_bytes(), n(1));
+        }
+        pos = pl::add(&pos, &len);
+    }
+    Ok(ids)
+}
+
 /// Write ItemInformation in HEIC files
 /// Inputs: 0) ExifTool ref, 1) dirInfo ref (with BoxPos entry), 2) output buffer ref
 /// Returns: mdat edit list ref (empty if nothing changed)
@@ -792,9 +842,8 @@ fn write_item_info_v(it: &mut Interp, et: &Value, dir_info: &Value, outfile: &Va
     // extract information from EXIF/XMP metadata items
     let mut primary = et.get("PrimaryItem");
     let cur_pos = raf_tell(it, &raf)?;
-    let mut last_id = n(0);
-    for id in sorted_num_keys(&items) {
-        last_id = id.clone();
+    let item_ids = sorted_num_keys(&items);
+    for id in item_ids.iter().cloned() {
         if primary.is_undef() {
             primary = id.clone(); // assume primary is lowest-number item if pitm missing
         }
@@ -1004,7 +1053,7 @@ fn write_item_info_v(it: &mut Interp, et: &Value, dir_info: &Value, outfile: &Va
                 let p = pl::add(&pl::add(&box_pos.get("iloc").at(0), &n(8)), &len_pt);
                 if pl::num_eq(&nlen, &n(8)) {
                     set64u_at(it, nn.clone(), outfile, p)?;
-                } else if pl::le(&nn, &Value::Int(0xffffffff)) {
+                } else if pl::num_eq(&nlen, &n(4)) && pl::le(&nn, &Value::Int(0xffffffff)) {
                     set32u_at(it, nn.clone(), outfile, p)?;
                 } else {
                     error(it, et, s("Can't yet promote iloc length to 64 bits"))?;
@@ -1024,6 +1073,7 @@ fn write_item_info_v(it: &mut Interp, et: &Value, dir_info: &Value, outfile: &Va
     let mut count_new = Value::Undef;
     let add = Value::new_hash();
     let used_id = Value::new_hash();
+    let (mut last_id, mut group_ids) = (Value::Undef, Value::Undef);
     for name in ["EXIF", "XMP"] {
         if did.get(name).truthy() || !hh(et, "ADD_DIRS").get(name).truthy() {
             continue;
@@ -1080,6 +1130,25 @@ fn write_item_info_v(it: &mut Interp, et: &Value, dir_info: &Value, outfile: &Va
                 let iinf = box_pos.get("iinf");
                 box_pos.set("iref", arr(vec![pl::add(&iinf.at(0), &iinf.at(1)), n(0), iref_ver.clone()]));
             }
+            if !last_id.truthy() {
+                last_id = item_ids.last().cloned().unwrap_or_default(); // highest item number in iinf box
+                // account for item ID's in grpl box
+                group_ids = group_ids_v(it, outfile, &box_pos.get("grpl"))?;
+                if !group_ids.truthy() {
+                    error(it, et, s("Invalid entity group box"))?;
+                    break;
+                }
+            }
+            while group_ids.get(pl::add(&last_id, &n(1)).to_bytes()).truthy() {
+                last_id = pl::add(&last_id, &n(1)); // skip ID's used by groups
+            }
+            last_id = pl::add(&last_id, &n(1));
+            let id = last_id.clone(); // keep iinf entries in order
+            let iloc_ver = get8u(it, outfile, pl::add(&box_pos.get("iloc").at(0), &n(8)))?;
+            if pl::gt(&id, &n(0xffffffff)) || (pl::gt(&id, &n(0xffff)) && (!iref_ver.truthy() || pl::lt(&iloc_ver, &n(2)))) {
+                error(it, et, cat!("Can't create ", name, ". Item ID too large for iref or iloc"))?;
+                break;
+            }
             if pl::length(&hdr).truthy() {
                 new_val = pl::concat(&hdr, &new_val);
             }
@@ -1115,8 +1184,6 @@ fn write_item_info_v(it: &mut Interp, et: &Value, dir_info: &Value, outfile: &Va
                 type_ = Value::bytes(b"Exif\0");
                 mime = s("");
             }
-            last_id = pl::add(&last_id, &n(1));
-            let id = last_id.clone(); // use next highest available ID (so ID's in iinf are in order)
             // add new infe entry to iinf box
             let mut nn = pl::add(&pl::add(&pl::add(&len_of(&type_), &len_of(&mime)), &len_of(&enc)), &n(16));
             if pl::lt(&id, &n(0x10000)) {
@@ -1139,7 +1206,6 @@ fn write_item_info_v(it: &mut Interp, et: &Value, dir_info: &Value, outfile: &Va
             }
             // add new entry to iloc table (see ISO14496-12:2015 pg.79)
             let iloc = box_pos.get("iloc");
-            let iloc_ver = get8u(it, outfile, pl::add(&iloc.at(0), &n(8)))?;
             let siz = get16u(it, outfile, pl::add(&iloc.at(0), &n(12)))?; // get size information
             let noff = ops::shift_right(&siz, &n(12));
             let nlen = ops::bit_and(&ops::shift_right(&siz, &n(8)), &n(0x0f));
@@ -3266,6 +3332,7 @@ pub fn register(it: &mut Interp) {
     it.define_native("Image::ExifTool::QuickTime::SetVarInt", set_var_int);
     it.define_native("Image::ExifTool::QuickTime::WriteNextbase", write_nextbase);
     it.define_native("Image::ExifTool::QuickTime::WriteKeys", write_keys);
+    it.define_native("Image::ExifTool::QuickTime::GroupIDs", group_ids);
     it.define_native("Image::ExifTool::QuickTime::WriteItemInfo", write_item_info);
     it.define_native("Image::ExifTool::QuickTime::WriteQuickTime", write_quick_time);
     it.define_native("Image::ExifTool::QuickTime::WriteMOV", write_mov);
