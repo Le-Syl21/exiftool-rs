@@ -4,6 +4,19 @@ All notable changes to `exiftool-rs` are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- `ExifTool::write_info` sets the dates of the file itself, `FileModifyDate` and (on Windows)
+  `FileCreateDate`, as the application does.
+
+### Fixed
+
+- On Windows, the local time was UTC: the dates of files, and those converted to local time, now
+  have the zone of the system (or of `TZ`), as in Perl.
+- GUI only: `FileModifyDate` and `FileCreateDate` are saved. When ExifTool refuses a change, the
+  window gives its reason. A date typed day first, which ExifTool would misread, is refused, with
+  the format to use.
+
 ## [1.2.0] - 2026-12-25
 
 ### Added

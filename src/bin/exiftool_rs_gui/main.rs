@@ -185,6 +185,43 @@ struct EditState {
     return_focus: Option<egui::Id>,
 }
 
+/// Whether `new`, typed over the date `original`, is not a date written year
+/// first. ExifTool takes the numbers of a date in that order whatever they
+/// are: "02.01.2020 03:04:05" would be saved as 2020:03:04 05:00:00. What
+/// else it wants of a date (a time or none) it says itself.
+#[cfg(feature = "gui")]
+fn misread_date(original: &str, new: &str) -> bool {
+    /// The numbers of a date and time, when it is written year first.
+    fn numbers(s: &str) -> Option<Vec<u32>> {
+        let bytes = s.as_bytes();
+        let digits = |r: std::ops::Range<usize>| s.get(r).filter(|d| d.bytes().all(|b| b.is_ascii_digit()))?.parse::<u32>().ok();
+        let mut out = vec![digits(0..4)?];
+        // (the separators ExifTool's users write: 2020:01:02, 2020-01-02...)
+        let mut at = 4;
+        while out.len() < 6 && at < bytes.len() {
+            let separators: &[u8] = match out.len() {
+                1 | 2 => b":-/.",
+                3 => b" T",
+                _ => b":",
+            };
+            if !separators.contains(&bytes[at]) {
+                break;
+            }
+            out.push(digits(at + 1..at + 3)?);
+            at += 3;
+        }
+        // (then a fraction of a second or a time zone, no more digits)
+        (out.len() >= 3 && !bytes.get(at).is_some_and(u8::is_ascii_digit)).then_some(out)
+    }
+    let new = new.trim();
+    if numbers(original).is_none() || new.is_empty() || new.eq_ignore_ascii_case("now") {
+        return false;
+    }
+    let Some(n) = numbers(new) else { return true };
+    let at_most = |i: usize, max: u32| n.get(i).is_none_or(|&v| v <= max);
+    !(at_most(1, 12) && at_most(2, 31) && at_most(3, 23) && at_most(4, 59) && at_most(5, 59))
+}
+
 #[cfg(feature = "gui")]
 fn theme_from_name(name: &str) -> Option<egui::ThemePreference> {
     match name {
@@ -509,15 +546,24 @@ impl App {
             et.set_new_value(tag, Some(value));
         }
         match et.write_info(&path_str, &path_str) {
-            Ok(_) => {
+            Ok(saved) => {
                 let n = self.pending_edits.len();
                 self.pending_edits.clear();
                 self.load_current();
-                self.status = format!("{} {}", n, self.text("saved"));
-                self.flash_until = Some(std::time::Instant::now() + std::time::Duration::from_millis(1500));
+                let warnings = et.write_warnings();
+                if warnings.is_empty() {
+                    self.status = format!("{} {}", n, self.text("saved"));
+                    self.flash_until = Some(std::time::Instant::now() + std::time::Duration::from_millis(1500));
+                } else {
+                    // (some may not be saved: ExifTool says which, and why)
+                    self.status = format!("{} {} — {}", saved, self.text("saved"), warnings.join("; "));
+                }
             }
             Err(e) => {
-                self.status = format!("{}: {}", self.text("save_error"), e);
+                // (ExifTool's reason, when it gave one)
+                let warnings = et.write_warnings();
+                let reason = if warnings.is_empty() { e.to_string() } else { warnings.join("; ") };
+                self.status = format!("{}: {}", self.text("save_error"), reason);
             }
         }
     }
@@ -1049,12 +1095,20 @@ impl App {
                 edit.focused = true;
             }
             let field = output.response.response.labelled_by(field_label.id);
+            let valid = !misread_date(&edit.original_value, &edit.new_value);
             if field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                commit = true;
+                commit = valid;
+                if !valid {
+                    field.request_focus();
+                }
+            }
+            if !valid {
+                ui.add_space(4.0);
+                ui.colored_label(ui.visuals().error_fg_color, t("date_format").replace("{format}", "YYYY:MM:DD HH:MM:SS"));
             }
             ui.add_space(10.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.button(t("ok")).clicked() {
+                if ui.add_enabled(valid, egui::Button::new(t("ok"))).clicked() {
                     commit = true;
                 }
                 if ui.button(t("cancel")).clicked() {
@@ -1288,7 +1342,7 @@ mod tests {
     #[test]
     fn every_language_of_the_selector_has_its_strings() {
         for (code, _) in i18n::AVAILABLE_LANGUAGES {
-            for key in ["open", "folder", "copy", "save", "about", "drop_start", "editable_hint", "read_only", "ok", "cancel"].iter().chain(UPDATE_TEXT) {
+            for key in ["open", "folder", "copy", "save", "about", "drop_start", "editable_hint", "read_only", "ok", "cancel", "date_format"].iter().chain(UPDATE_TEXT) {
                 let text = i18n::ui_text(code, key);
                 assert!(!text.is_empty() && text != *key, "{code} {key}");
             }
@@ -1315,6 +1369,42 @@ mod tests {
         let app = App::new(Some(path), Some("en".to_string()));
         assert_eq!(shown(&app, "Orientation").map(|s| s.1), Some("Rotate 90 CW".into()));
         assert_eq!(shown(&app, "Artist").map(|s| s.1), Some("Sylvain".into()));
+    }
+
+    #[test]
+    fn a_date_not_written_year_first_is_refused() {
+        let date = "2003:12:04 06:46:52";
+        for new in ["02.01.2020 03:04:05", "02.01.2020", "1/2/2020", "2020:13:02 03:04:05", "2020:01:02 25:04:05", "2020", "hier"] {
+            assert!(misread_date(date, new), "{new}");
+        }
+        for new in ["2020:01:02 03:04:05", "2020-01-02T03:04:05", "2020:01:02 03:04:05.12+05:00", "2020:01:02 03:04:05Z", "2020:01:02", "now", "", "0000:00:00 00:00:00"] {
+            assert!(!misread_date(date, new), "{new}");
+        }
+        // not a date: anything goes
+        for original in ["Canon", "1/200", "2020", "16:9"] {
+            assert!(!misread_date(original, "02.01.2020"), "{original}");
+        }
+    }
+
+    #[test]
+    fn the_dates_are_saved_and_a_refusal_gives_its_reason() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/scratch/gui_dates");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let copy = dir.join("Canon.jpg");
+        std::fs::copy(CANON, &copy).unwrap();
+        let mut app = App::new(Some(copy.to_string_lossy().into_owned()), Some("en".to_string()));
+        app.pending_edits = vec![("FileModifyDate".into(), "2020:01:02 03:04:05+05:00".into()), ("DateTimeOriginal".into(), "2019:01:02 03:04:05".into())];
+        app.save_edits();
+        assert!(app.pending_edits.is_empty(), "{}", app.status);
+        let modified = std::fs::metadata(&copy).unwrap().modified().unwrap();
+        assert_eq!(modified.duration_since(std::time::UNIX_EPOCH).unwrap().as_secs(), 1577916245);
+        assert_eq!(shown(&app, "DateTimeOriginal").map(|s| s.1), Some("2019:01:02 03:04:05".into()));
+        // no time: ExifTool refuses it
+        app.pending_edits = vec![("DateTimeOriginal".into(), "2020:01:02".into())];
+        app.save_edits();
+        assert_eq!(app.pending_edits.len(), 1);
+        assert!(app.status.contains("Invalid date/time"), "{}", app.status);
     }
 
     // --- the window, headless: what a screen reader is given, and the
@@ -1548,7 +1638,7 @@ mod tests {
         let mut texts: Vec<String> = [EDITABLE_MARK, MODIFIED_MARK, "◀", "▶", "✔", "—", "🌐", "⚙", "🌞", "🌙"].iter().map(|s| s.to_string()).collect();
         for (code, name) in i18n::AVAILABLE_LANGUAGES {
             texts.push(name.to_string());
-            for key in ["open", "folder", "copy", "save", "about", "editable_legend", "theme", "theme_system", "theme_light", "theme_dark", "language", "prev_file", "next_file", "new_value", "welcome", "pending"].iter().chain(UPDATE_TEXT) {
+            for key in ["open", "folder", "copy", "save", "about", "editable_legend", "theme", "theme_system", "theme_light", "theme_dark", "language", "prev_file", "next_file", "new_value", "welcome", "pending", "date_format"].iter().chain(UPDATE_TEXT) {
                 texts.push(i18n::ui_text(code, key).to_string());
             }
         }
