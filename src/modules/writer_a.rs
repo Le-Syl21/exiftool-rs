@@ -697,7 +697,7 @@ pub fn get_new_values(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Valu
 pub fn sanitize(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (self_, val_pt) = (arg(&a, 0), arg(&a, 1));
     // de-reference SCALAR references
-    pl::at(2930);
+    pl::at(2931);
     let cur = pl::sderef(&val_pt)?;
     if cur.rtype() == "SCALAR" {
         pl::set_deref(&val_pt, cur.deref())?;
@@ -765,29 +765,29 @@ pub fn push_value(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         } else if val.rtype() == "SCALAR" {
             let d = val.deref();
             if opt(&self_, "Binary").truthy() || re(r"^Binary data", "").is_match(&d) {
-                pl::at(3164);
+                pl::at(3165);
                 push_check(&list)?;
                 list.push(d);
             } else {
-                pl::at(3166);
+                pl::at(3167);
                 push_check(&list)?;
                 list.push(s(&format!("Binary data {} bytes", length_of(&d))));
             }
         } else if val.rtype() == "HASH" || val.rtype() == "ARRAY" {
             crate::runtime::require(it, "Image/ExifTool/XMPStruct.pl")?;
-            pl::at(3170);
+            pl::at(3171);
             push_check(&list)?;
             let v = pl::call(it, "Image::ExifTool::XMP::SerializeStruct", vec![self_.clone(), val])?;
             list.push(v);
         } else if val.is_undef() {
             let mval = opt(&self_, "MissingTagValue");
             if missing.truthy() && !mval.is_undef() {
-                pl::at(3173);
+                pl::at(3174);
                 push_check(&list)?;
                 list.push(mval);
             }
         } else {
-            pl::at(3175);
+            pl::at(3176);
             push_check(&list)?;
             list.push(val);
         }
@@ -1926,14 +1926,14 @@ pub fn is_overwriting(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
         return ret(n(0));
     }
     // overwrite regardless if no DelValues specified
-    pl::at(3681);
+    pl::at(3682);
     pl::hderef(&nv_hash)?;
     if !nv_hash.get("DelValue").truthy() {
         return ret(n(1));
     }
     // never overwrite if DelValue list exists but is empty
     let shift = nv_hash.get("Shift");
-    pl::at(3684);
+    pl::at(3685);
     if pl::aderef(&nv_hash.get("DelValue"))?.is_empty() && shift.is_undef() {
         return ret(n(0));
     }

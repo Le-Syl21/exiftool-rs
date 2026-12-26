@@ -108,7 +108,7 @@ fn get_string_impl(data_pt: &Value, pos: &Value, unicode: &Value) -> Value {
 /// Inputs: 0) buffer ref, 1) start position, 2) flag for unicode string
 /// Return: string or undef if start position is outside bounds
 pub fn get_string(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
-    pl::at(1439);
+    pl::at(1438);
     pl::sderef(&arg(&a, 0))?;
     ret(get_string_impl(&arg(&a, 0), &arg(&a, 1), &arg(&a, 2)))
 }
@@ -120,7 +120,7 @@ pub fn process_item_id(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Val
     let (et, dir_info, tag_table_ptr) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
     let verbose = pl::method(it, &et, "Options", vec![pl::s("Verbose")])?;
     let data_pt = dir_info.get("DataPt");
-    pl::at(1454);
+    pl::at(1453);
     let data_len = pl::length(&pl::sderef(&data_pt)?);
     let mut pos = n(0);
     let opts = [("DataPt", data_pt.clone()), ("DataPos", dir_info.get("DataPos"))];

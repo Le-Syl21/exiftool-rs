@@ -425,7 +425,7 @@ pub fn clear_options(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value
 /// Returns: List of requested tag keys
 pub fn get_requested_tags(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>> {
     local_topic(it, |_it| {
-        pl::at(3430);
+        pl::at(3434);
         ret_count(pl::aderef(&arg(&a, 0).get("REQUESTED_TAGS"))?, want)
     })
 }
@@ -730,12 +730,12 @@ pub fn ordered_keys(_it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value
     // ($$hash{...} autovivifies an undefined $hash, but dies on anything
     // else that is not a HASH reference)
     if !hash.is_undef() {
-        pl::at(4322);
+        pl::at(4324);
         pl::hderef(&hash)?;
     }
     let ok = hash.get("_ordered_keys_");
     if ok.truthy() {
-        pl::at(4322);
+        pl::at(4324);
         ret_count(pl::aderef(&ok)?, want)
     } else {
         ret_sorted(sort_str(keys(&hash)), want)
@@ -1686,7 +1686,7 @@ fn get_value_body(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>> 
                                 let h = set_warning_ref(it);
                                 value = local_sig_warn(it, h, |it| {
                                     it.set_scalar(EVAL_WARNING, Value::Undef);
-                                    pl::at(3627);
+                                    pl::at(3629);
                                     let v = call_code(it, &conv.get("OTHER"), vec![val.clone(), Value::Undef, conv.clone()], Want::Scalar)?.pop().unwrap_or_default();
                                     if it.get_scalar(EVAL_WARNING).truthy() {
                                         let cw = clean_warning(it, vec![], Want::Scalar)?.pop().unwrap_or_default();
@@ -2231,7 +2231,7 @@ fn options_body(it: &mut Interp, a: Vec<Value>) -> ER<Vec<Value>> {
         // fix parameter case if necessary
         if !options.exists(param.to_bytes()) {
             plus = re(r"\+$", "").subst(&mut param, false, |_| Vec::new()) > 0;
-            pl::at(2440);
+            pl::at(2444);
             let fixed = grep_first_ci(&param, &keys(&options))?;
             if fixed.truthy() {
                 param = fixed;
@@ -3328,9 +3328,9 @@ fn extract_info_body(it: &mut Interp, a: Vec<Value>) -> ER<Vec<Value>> {
         // call cleanup routines if necessary
         let cleanup = self_.get("Cleanup");
         if cleanup.truthy() {
-            pl::at(3218);
+            pl::at(3222);
             for f in pl::aderef(&cleanup)? {
-                pl::at(3218);
+                pl::at(3222);
                 call_code(it, &f, vec![self_.clone()], Want::Void)?;
             }
             self_.delete("Cleanup");

@@ -43,7 +43,7 @@ fn handle_struct_impl(it: &mut Interp, et: &Value, struct_: &Value, pid: &Value,
         id = pl::concat(&pl::concat(pid, &pl::s("/")), &tag);
         nm = pl::concat(&pl::concat(pname, &pl::s("/")), &tag_info.get("Name"));
         if !tag_tbl.get(id.to_bytes()).truthy() {
-            pl::at(918);
+            pl::at(917);
             let copy = pl::hderef(&tag_info)?.hash_copy();
             copy.set("Name", nm.clone());
             let msg = pl::concat(&pl::concat(&pl::concat(&pl::concat(&pl::s("  [adding "), &id), &pl::s(" = ")), &nm), &pl::s("]\n"));
@@ -89,7 +89,7 @@ fn handle_struct_impl(it: &mut Interp, et: &Value, struct_: &Value, pid: &Value,
     let st = struct_.get("struct");
     if st.truthy() {
         // step into each contained structure
-        pl::at(946);
+        pl::at(945);
         for s in pl::aderef(&st)? {
             handle_struct_impl(it, et, &s, &id, &nm, &lang, &ctry)?;
         }
@@ -208,7 +208,7 @@ pub fn process_mkv(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let mut seek_info = Value::new_hash();
     let seek = Value::new_hash();
 
-    pl::at(995);
+    pl::at(994);
     check_invocant(it, &raf, "Read")?;
     if !pl::num_eq(&raf_read_cell(it, &raf, &buff, n(4))?, &n(4)) {
         return ret(n(0));

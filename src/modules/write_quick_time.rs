@@ -1555,7 +1555,7 @@ fn write_quick_time_v(it: &mut Interp, et: &Value, dir_info: &Value, tag_table_p
                 let pos = pl::sub(&raf_tell(it, &raf)?, &n(4));
                 // (this hack is for the Insta360 X6 which writes Movie-Meta as a fullbox)
                 size = pl::sub(&get32u(it, &pl::sref(tag.clone()), n(0))?, &n(8));
-                pl::at(1123);
+                pl::at(1166);
                 if pl::num_eq(&pos, &n(4)) && pl::ge(&size, &n(0)) && pl::le(&pl::add(&size, &n(12)), &len_of(&pl::sderef(&data_pt)?)) &&
                     pl::num_eq(&raf_read(it, &raf, &mut buff, n(4))?, &n(4)) && re(r"^[a-zA-Z]{4}$", "").is_match(&buff)
                 {

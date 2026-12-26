@@ -61,7 +61,7 @@ pub fn get_bits(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 
 fn get_bits_rs(it: &mut Interp, bits: &Value, mut num: i64, id: &Value) -> ER<Value> {
     let pos = hget(bits, "Pos").to_i64();
-    pl::at(92);
+    pl::at(93);
     let data = pl::sderef(&hget(bits, "DataPt"))?.to_bytes();
     let end = (pos + num - 1).div_euclid(8); // end byte
     if end >= data.len() as i64 {
@@ -113,7 +113,7 @@ pub fn set_bits(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let mut b = pos - i * 8;
     bits.set("Pos", n(pos + num));
     let data_pt = hget(&bits, "DataPt");
-    pl::at(133);
+    pl::at(134);
     let mut data = pl::sderef(&data_pt)?.to_bytes().to_vec();
     let mut byte: i64 = if (i as usize) < data.len() { data[i as usize] as i64 } else { 0 };
     let val: i64 = if id.truthy() { hget(&bits, "Vars").get(id.to_bytes()).to_i64() } else { 0 };
@@ -158,13 +158,13 @@ fn inflate_rs(it: &mut Interp, et: &Value, block: &Value) -> ER<Value> {
             let msg = cat(&[&et.get("INDENT"), &pl::s("[Inflating compressed "), &block.get("Name"), &pl::s("]\n")]);
             vprint(it, et, msg)?;
             if block.get("Start").truthy() {
-                pl::at(167);
+                pl::at(168);
                 let dat = pl::substr(&pl::sderef(&block.get("DataPt"))?, block.get("Start").to_i64(), Some(block.get("Size").to_i64()));
                 block.set("DataPt", Value::ScalarRef(cell(dat)));
             }
             // (inflate() consumes its input, which is passed as an alias)
             let data_pt = block.get("DataPt");
-            pl::at(170);
+            pl::at(171);
             let mut args = [pl::sderef(&data_pt)?];
             let r = pl::method_mut(it, &inflate, "inflate", &mut args, Want::List)?;
             pl::set_deref(&data_pt, args[0].clone())?;
@@ -238,7 +238,7 @@ fn process_mini_rs(it: &mut Interp, et: &Value, dir_info: &Value, tag_tbl: &Valu
     // `length($$dataPt)`
     let data_len = || -> ER<i64> { Ok(pl::sderef(&data_pt)?.to_bytes().len() as i64) };
     if !dir_info.get("HeaderOnly").truthy() {
-        pl::at(227);
+        pl::at(228);
         let l = data_len()?;
         pl::method(it, et, "VerboseDir", vec![pl::s("Mini"), Value::Undef, n(l)])?;
     }
@@ -428,7 +428,7 @@ fn process_mini_rs(it: &mut Interp, et: &Value, dir_info: &Value, tag_tbl: &Valu
         dir_info.set("Offsets", Value::new_array(offsets));
         dir_info.set("Sizes", Value::new_array(sizes));
         if !dir_info.get("BitsProc").truthy() {
-            pl::at(365);
+            pl::at(366);
             let l = data_len()?;
             if !pl::num_eq(&pl::add(&last_off, &last_size), &n(l)) {
                 return Ok(n(0));
@@ -443,7 +443,7 @@ fn process_mini_rs(it: &mut Interp, et: &Value, dir_info: &Value, tag_tbl: &Valu
         let tag_info = tag_tbl.get(tag_id);
         let i = tag_info.get("Index").to_i64(); // get chunk number in 'mini' box
         let (sz, off) = (sizes[i as usize].clone(), offsets[i as usize].clone());
-        pl::at(375);
+        pl::at(376);
         if !(sz.truthy() && pl::le(&pl::add(&off, &sz), &n(data_len()?))) {
             continue;
         }
@@ -463,7 +463,7 @@ fn process_mini_rs(it: &mut Interp, et: &Value, dir_info: &Value, tag_tbl: &Valu
         }
         pl::method(it, et, "HandleTag", args)?;
     }
-    pl::at(388);
+    pl::at(389);
     if !pl::num_eq(&offset, &n(data_len()?)) {
         warn(it, et, pl::s("Unexpected mini box size"))?;
     }
@@ -534,7 +534,7 @@ pub fn write_mini(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
             continue;
         }
         let old = cell(if sizes.at(i).truthy() {
-            pl::at(441);
+            pl::at(442);
             pl::substr(&pl::sderef(&data_pt)?, offsets.at(i).to_i64(), Some(sizes.at(i).to_i64()))
         } else {
             pl::s("")

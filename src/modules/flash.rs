@@ -74,7 +74,7 @@ pub fn process_meta(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
         if v.truthy() {
             v
         } else {
-            pl::at(295);
+            pl::at(294);
             pl::length(&pl::sderef(&data_pt)?)
         }
     };
@@ -99,7 +99,7 @@ pub fn process_meta(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
         if pl::ge(&pos, &dir_len) {
             break;
         }
-        pl::at(303);
+        pl::at(302);
         typ = ord(&pl::substr(&pl::sderef(&data_pt)?, pos.to_i64(), None));
         pos = pl::add(&pos, &n(1));
         let t = typ.to_i64();
@@ -428,7 +428,7 @@ pub fn process_flv(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let raf = dir_info.get("RAF");
     let mut buff = Value::Undef;
 
-    pl::at(474);
+    pl::at(473);
     if !pl::num_eq(&read(it, &raf, &mut buff, n(9))?, &n(9)) {
         return pl::ret(n(0));
     }
@@ -579,7 +579,7 @@ fn read_compressed_io(
 ) -> ER<Value> {
     let mut inflate = compressed.clone();
     let mut buff = Value::Undef;
-    pl::at(547);
+    pl::at(546);
     if !read(it, raf, &mut buff, len.clone())?.truthy() {
         *set_comp = true;
         *compressed = pl::s("Error reading file");
@@ -675,7 +675,7 @@ pub fn process_swf(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let mut buff = Value::Undef;
     let mut has_meta = false;
 
-    pl::at(597);
+    pl::at(596);
     if !pl::num_eq(&read(it, &raf, &mut buff, n(8))?, &n(8)) {
         return pl::ret(n(0));
     }

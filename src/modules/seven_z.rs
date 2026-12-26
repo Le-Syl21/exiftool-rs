@@ -903,7 +903,7 @@ fn display_files_rs(it: &mut Interp, et: &Value, files: &Value) -> ER<()> {
     let tag_table_ptr = pl::call(it, "Image::ExifTool::GetTagTable", vec![s("Image::ExifTool::ZIP::RAR5")])?;
 
     // (foreach autovivifies an undefined $_[0])
-    pl::at(656);
+    pl::at(657);
     let list = if files.is_undef() { Vec::new() } else { pl::aderef(files)? };
     for currentfile in list {
         doc_num += 1;
@@ -932,7 +932,7 @@ pub fn process_7z(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let raf = dir_info.get("RAF");
     let mut buff = Value::Undef;
 
-    pl::at(677);
+    pl::at(678);
     if !(read(it, &raf, &mut buff, n(6))?.truthy() && buff.to_bytes()[..] == b"7z\xbc\xaf\x27\x1c"[..]) {
         return ret(n(0));
     }
@@ -979,7 +979,7 @@ pub fn process_7z(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         let mut buffer2 = Value::Undef;
         let unpackinfo = streamsinfo.get_or_new_hash("unpackinfo");
         for folder in lv_array(&unpackinfo, "folders").items() {
-            pl::at(717);
+            pl::at(718);
             let uncompressed = rv_array(&folder.get("unpacksizes"))?;
             let compressed_size = streamsinfo.get("packinfo").get("packsizes").at(0);
             let uncompressed_size = Value::new_array(uncompressed.clone()).at(uncompressed.len() as i64 - 1);

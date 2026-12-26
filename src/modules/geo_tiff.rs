@@ -32,7 +32,7 @@ pub fn process_geo_tiff(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Va
     let ascii_data = pl::method(it, &et, "GetValue", vec![pl::s("GeoTiffAsciiParams"), pl::s("ValueConv")])?;
     let verbose = pl::method(it, &et, "Options", vec![pl::s("Verbose")])?;
 
-    pl::at(2146);
+    pl::at(2150);
     let dir_len = pl::length(&pl::sderef(&dir_data)?);
     let ok = pl::ge(&dir_len, &n(8)) && {
         let ne = g16u(it, &dir_data, n(6))?;
@@ -91,7 +91,7 @@ pub fn process_geo_tiff(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Va
                     }
                 }
                 let size = pl::call(it, "Image::ExifTool::FormatSize", vec![format.clone()])?;
-                pl::at(2188);
+                pl::at(2192);
                 if !data_pt.truthy() || pl::lt(&pl::length(&pl::sderef(&data_pt)?), &pl::mul(&size, &pl::add(&offset, &count))) {
                     let msg = pl::concat(&pl::concat(&pl::s("Missing "), &format), &pl::concat(&pl::s(" data for "), &tag_info.get("Name")));
                     pl::method(it, &et, "Warn", vec![msg])?;

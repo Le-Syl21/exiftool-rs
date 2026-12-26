@@ -349,7 +349,7 @@ fn read_fpx_value_impl(it: &mut Interp, et: &Value, data_pt: &Value, val_pos: &m
                     let pad = pl::sub(&n(4), &and(&len, 0x03));
                     if pl::le(&pl::add(&pl::add(val_pos, &pad), &size), dir_end) {
                         // skip padding if all zeros
-                        pl::at(1332);
+                        pl::at(1331);
                         let d = substr(it, &pl::sderef(data_pt)?, val_pos, Some(&pad))?;
                         let zeros = Value::bytes(vec![0u8; pad.to_i64().max(0) as usize]);
                         if d.to_bytes() == zeros.to_bytes() {
@@ -381,7 +381,7 @@ fn read_fpx_value_impl(it: &mut Interp, et: &Value, data_pt: &Value, val_pos: &m
                         let sec100yr = pl::mul(&pl::mul(&n(100), &n(365)), &sec_day);
                         if pl::lt(&val, &n(0)) || pl::gt(&val, &sec100yr) {
                             // some software writes the wrong byte order (but the proper word order)
-                            pl::at(1356);
+                            pl::at(1355);
                             let w = pl::unpack(&format!("x{}NN", val_pos.to_text()), &pl::sderef(data_pt)?)?;
                             let v2 = pl::sub(&pl::mul(&pl::add(&arg(&w, 0), &pl::mul(&arg(&w, 1), &n(4294967296))), &Value::Num(1e-7)), &unix_time_zero);
                             if pl::gt(&v2, &n(0)) && pl::lt(&v2, &sec100yr) {
@@ -409,7 +409,7 @@ fn read_fpx_value_impl(it: &mut Interp, et: &Value, data_pt: &Value, val_pos: &m
                         warn(it, et, cat(&[s("Truncated "), format.clone(), s(" value")]))?;
                         break;
                     }
-                    pl::at(1379);
+                    pl::at(1378);
                     val = substr(it, &pl::sderef(data_pt)?, &add(val_pos, 4), Some(&len))?;
                     if format.eq_str("VT_LPWSTR") {
                         // convert wide string from Unicode
@@ -434,14 +434,14 @@ fn read_fpx_value_impl(it: &mut Interp, et: &Value, data_pt: &Value, val_pos: &m
                         warn(it, et, cat(&[s("Truncated "), format.clone(), s(" value")]))?;
                         break;
                     }
-                    pl::at(1402);
+                    pl::at(1401);
                     val = substr(it, &pl::sderef(data_pt)?, &add(val_pos, 4), Some(&len))?;
                     // update position for data length plus padding
                     // (does this padding disappear in arrays too?)
                     *val_pos = pl::add(val_pos, &and(&add(&len, 3), 0xfffffffc));
                 } else if format.eq_str("VT_CLSID") {
                     // (a sub argument: $$dataPt autovivifies the lexical $dataPt)
-                    pl::at(1407);
+                    pl::at(1406);
                     let dv = if data_pt.is_undef() { Value::Undef } else { pl::sderef(data_pt)? };
                     let d = substr(it, &dv, val_pos, Some(&size))?;
                     val = pl::call(it, "Image::ExifTool::ASF::GetGUID", vec![d])?;
@@ -478,7 +478,7 @@ fn read_fpx_value_impl(it: &mut Interp, et: &Value, data_pt: &Value, val_pos: &m
 pub fn process_contents(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (et, dir_info, tag_table_ptr) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
     let data_pt = dir_info.get("DataPt");
-    pl::at(1446);
+    pl::at(1445);
     let data = pl::sderef(&data_pt)?;
     let b = data.to_bytes();
     let mut is_fla = false;
@@ -572,7 +572,7 @@ pub fn process_word_document(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec
     if !data_pt.truthy() {
         return ret(n(0));
     }
-    pl::at(1506);
+    pl::at(1505);
     let dir_len = pl::length(&pl::sderef(&data_pt)?);
     // validate the FIB signature
     if !(pl::gt(&dir_len, &n(2)) && pl::num_eq(&get16u(it, &data_pt, n(0))?, &n(0xa5ec))) {
@@ -689,7 +689,7 @@ pub fn process_document_table(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<
             et.set("DOC_NUM", doc); // use same document number
             let tag_table_ptr = et_call(it, "GetTagTable", vec![s("Image::ExifTool::FlashPix::DocTable")])?;
             for tag in ["DOP", "CommentByBlock", "LastSavedByBlock"] {
-                pl::at(1596);
+                pl::at(1595);
                 if pl::aderef(&offsets)?.is_empty() {
                     break;
                 }
@@ -735,7 +735,7 @@ pub fn process_comment_by(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Va
         if pl::gt(&pl::add(&pos, &pl::mul(&len, &n(2))), &end) {
             break;
         }
-        pl::at(1633);
+        pl::at(1632);
         let d = substr(it, &pl::sderef(&data_pt)?, &pos, Some(&pl::mul(&len, &n(2))))?;
         let author = pl::method(it, &et, "Decode", vec![d, s("UTF16")])?;
         pos = pl::add(&pos, &pl::mul(&len, &n(2)));
@@ -767,7 +767,7 @@ pub fn process_last_saved_by(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec
         if pl::gt(&pl::add(&pos, &pl::mul(&len, &n(2))), &end) {
             break;
         }
-        pl::at(1659);
+        pl::at(1658);
         let d = substr(it, &pl::sderef(&data_pt)?, &pos, Some(&pl::mul(&len, &n(2))))?;
         let author = pl::method(it, &et, "Decode", vec![d, s("UTF16")])?;
         pos = pl::add(&pos, &pl::mul(&len, &n(2)));
@@ -779,7 +779,7 @@ pub fn process_last_saved_by(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec
         if pl::gt(&pl::add(&pos, &pl::mul(&len, &n(2))), &end) {
             break;
         }
-        pl::at(1665);
+        pl::at(1664);
         let d = substr(it, &pl::sderef(&data_pt)?, &pos, Some(&pl::mul(&len, &n(2))))?;
         let path = pl::method(it, &et, "Decode", vec![d, s("UTF16")])?;
         pos = pl::add(&pos, &pl::mul(&len, &n(2)));
@@ -818,7 +818,7 @@ pub fn process_properties(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Va
     let mut pos = or(dir_info.get("DirStart"), n(0));
     let mut dir_len = dir_info.get("DirLen");
     if !dir_len.truthy() {
-        pl::at(1696);
+        pl::at(1695);
         dir_len = pl::sub(&pl::length(&pl::sderef(&data_pt)?), &pos);
     }
     let dir_end = pl::add(&pos, &dir_len);
@@ -886,7 +886,7 @@ pub fn process_properties(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Va
                             if pl::gt(&val_pos, &dir_end) {
                                 break 'dictloop; // last
                             }
-                            pl::at(1747);
+                            pl::at(1746);
                             let mut name = substr(it, &pl::sderef(&data_pt)?, &pl::sub(&val_pos, &len), Some(&len))?;
                             trunc_null(&mut name);
                             if !pl::length(&name).truthy() {
@@ -1027,7 +1027,7 @@ fn load_chain_impl(it: &mut Interp, raf: &Value, mut sect: Value, fat_pt: &Value
         }
         chain.extend_from_slice(&buff.borrow().to_bytes());
         // step to next sector in chain
-        pl::at(1836);
+        pl::at(1835);
         if pl::gt(&pl::mul(&sect, &n(4)), &pl::sub(&pl::length(&pl::sderef(fat_pt)?), &n(4))) {
             return Ok(Value::Undef);
         }
@@ -1050,7 +1050,7 @@ pub fn process_fpxr(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
         warn(it, &et, s("FPXR segment too small"))?;
         return ret(n(0));
     }
-    pl::at(1860);
+    pl::at(1859);
     let data = pl::sderef(&data_pt)?;
 
     // get version and segment type (version is 0 in all my samples)

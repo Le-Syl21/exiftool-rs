@@ -65,7 +65,7 @@ pub fn process_distortion_info(it: &mut Interp, a: Vec<Value>, want: Want) -> ER
     let start = or(dir_info.get("DirStart"), || n(0));
     let mut size = dir_info.get("DirLen");
     if !size.truthy() {
-        pl::at(719);
+        pl::at(723);
         size = pl::sub(&pl::length(&pl::sderef(&data_pt)?), &start);
     }
     if pl::num_eq(&size, &n(32)) {
@@ -184,15 +184,15 @@ pub fn patch_raw_data_offset(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec
         offset_info.delete("280");
     }
     // determine the length of the raw data
-    pl::at(812);
+    pl::at(816);
     let pos = pl::method(it, &raf, "Tell", vec![])?;
-    pl::at(813);
+    pl::at(817);
     if !pl::method(it, &raf, "Seek", vec![n(0), n(2)])?.truthy() {
         err = true; // seek to end of file
     }
-    pl::at(814);
+    pl::at(818);
     let len = pl::sub(&pl::method(it, &raf, "Tell", vec![])?, &strip_offsets.at(3).at(0));
-    pl::at(815);
+    pl::at(819);
     pl::method(it, &raf, "Seek", vec![pos, n(0)])?;
     // quick check to be sure the raw data length isn't unreasonable
     // (the 22-byte length is for '<Dummy raw image data>' in our tests)
@@ -221,9 +221,9 @@ pub fn write_jpg_from_raw(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Va
     let dir_start = dir_info.get("DirStart");
     if dir_start.truthy() {
         // DirStart is non-zero in DNG-converted RW2/RWL
-        pl::at(839);
+        pl::at(843);
         let dir_len = ops::bit_or(&dir_info.get("DirLen"), &pl::sub(&pl::length(&pl::sderef(&data_pt)?), &dir_start));
-        pl::at(840);
+        pl::at(844);
         let buff = substr(it, &pl::sderef(&data_pt)?, &dir_start, Some(&dir_len))?;
         data_pt = pl::sref(buff);
     }
@@ -248,7 +248,7 @@ pub fn write_jpg_from_raw(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Va
     et.set("EDIT_DIRS", edit_dirs);
     et.set("ADD_DIRS", add_dirs);
     call(it, "SetByteOrder", vec![byte_order])?;
-    pl::at(865);
+    pl::at(869);
     let v = if pl::gt(&result, &n(0)) { outbuff.borrow().clone() } else { pl::sderef(&data_pt)? };
     ret(v)
 }
@@ -274,9 +274,9 @@ pub fn process_jpg_from_raw(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
     let dir_start = dir_info.get("DirStart");
     if dir_start.truthy() {
         // DirStart is non-zero in DNG-converted RW2/RWL
-        pl::at(884);
+        pl::at(888);
         let dir_len = ops::bit_or(&dir_info.get("DirLen"), &pl::sub(&pl::length(&pl::sderef(&data_pt)?), &dir_start));
-        pl::at(885);
+        pl::at(889);
         let buff = substr(it, &pl::sderef(&data_pt)?, &dir_start, Some(&dir_len))?;
         data_pt = pl::sref(buff);
     }
