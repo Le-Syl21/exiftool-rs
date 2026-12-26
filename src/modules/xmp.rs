@@ -2362,7 +2362,7 @@ pub(crate) fn process_xmp_v(it: &mut Interp, et: &Value, dir_info: &Value, mut t
     let mut rtn_val = 0;
     let mut bom = 0;
     let path = pl::method(it, et, "MetadataPath", vec![])?;
-    let std_path = lex(it, "stdPath");
+    let std_path = pl::pkg_hash(it, "Image::ExifTool::XMP::stdPath");
 
     // namespaces and prefixes currently in effect while parsing the file,
     // and lookup to translate brain-dead-Microsoft-Photo-software prefixes
