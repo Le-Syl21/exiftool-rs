@@ -193,3 +193,51 @@ W|-m -api Compress=1 -Exif:Artist=brotli -o images/c3.jxl images/JXL.jxl
 W|-api Compress=1 -PNG:Comment='compressed text chunk, compressed text chunk, compressed text chunk' -XMP:Title=zlib -o images/c4.png images/PNG.png
 W|-api Compress=1 -XMP:Subject=a -XMP:Subject=b -o images/c5.mie images/MIE.mie
 W|-api Compress=1 -all= -XMP:Title=flif -o images/c6.flif images/FLIF.flif
+
+# --- JPEG XL (ExifTool 13.71): the codestream, the 'jbrd' box and the JPEG
+# rebuilt from it, Brotli-compressed or not; C2PA in a TIFF file. more/ holds
+# the files of scripts/cli_fixtures: jbrd_big.jxl (JXL4.jxl with an extended
+# XMP segment), jbrd_short.jxl (a jbrd payload too short), jbrd_after.jxl
+# (JXL3.jxl with its metadata after the image), jbrd_nomain.jxl (no image),
+# c2pa.tif
+R|-a -u -G1 -s t/images/JXL.jxl t/images/JXL2.jxl t/images/JXL3.jxl t/images/JXL4.jxl
+R|-v3 t/images/JXL.jxl
+R|-v3 t/images/JXL2.jxl
+R|-v3 t/images/JXL3.jxl
+R|-v3 t/images/JXL4.jxl
+R|-htmlDump t/images/JXL2.jxl
+R|-htmlDump t/images/JXL3.jxl
+R|-htmlDump t/images/JXL4.jxl
+R|-validate -warning -error -a t/images/JXL3.jxl t/images/JXL4.jxl
+R|-api ImageDataHash=MD5 -ImageDataHash -v t/images/JXL3.jxl
+R|-listx -JXL:all
+R|-listw -JXL:all
+R|-v3 more/jbrd_big.jxl
+R|-v3 more/jbrd_after.jxl
+R|-v3 more/jbrd_nomain.jxl
+W|-v3 -Artist=me -XMP:Title=t -Comment=c images/JXL2.jxl
+W|-v3 -Artist=me -XMP:Title=t -Comment=c images/JXL3.jxl
+W|-v3 -Artist=me -XMP:Title=t -Comment=c images/JXL4.jxl
+W|-v3 -m -Artist=me -XMP:Title=t -Comment=c images/JXL.jxl
+W|-Artist=me images/JXL.jxl
+W|-all= images/JXL2.jxl images/JXL3.jxl images/JXL4.jxl
+W|-v3 -EXIF:all= -Trailer:all= images/JXL4.jxl
+W|-v3 -XMP:all= -ICC_Profile:all= images/JXL4.jxl
+W|-v2 -Comment= images/JXL4.jxl
+W|-v3 -JPEGReconstructionData= images/JXL.jxl images/JXL2.jxl images/JXL3.jxl images/JXL4.jxl
+W|-JPEGReconstructionData= -XMP:Title=t -Artist=a images/JXL3.jxl images/JXL4.jxl
+W|-all= -JPEGReconstructionData= images/JXL3.jxl images/JXL4.jxl
+W|-JPEGReconstructionData=x images/JXL3.jxl
+W|-v3 -tagsFromFile images/ExifTool.jpg -all:all images/JXL3.jxl
+W|-v3 '-ICC_Profile<=images/ICC_Profile.icc' images/JXL4.jxl
+W|-tagsFromFile images/JXL4.jxl -all:all images/Writer.jpg
+W|-api Compress=1 -Artist=me -XMP:Title=t images/JXL2.jxl images/JXL3.jxl images/JXL4.jxl
+W|-api Compress=0 -Artist=me -XMP:Title=t images/JXL2.jxl images/JXL3.jxl images/JXL4.jxl
+W|-v3 -XMP:Title=t more/jbrd_big.jxl
+W|-JPEGReconstructionData= more/jbrd_big.jxl
+W|-all= more/jbrd_short.jxl
+W|-JPEGReconstructionData= -v more/jbrd_short.jxl
+W|-v3 -Artist=me -XMP:Title=t more/jbrd_after.jxl
+W|-Artist=me more/jbrd_nomain.jxl
+W|-v3 -Artist=me more/c2pa.tif
+W|-all= more/c2pa.tif
