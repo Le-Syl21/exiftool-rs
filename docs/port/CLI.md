@@ -116,6 +116,13 @@ needs a Perl module the host's Perl lacks, are told apart by their kind:
   `-lang ja -a -G1` (cli_cases_subs_a.txt). The other languages' plain
   output is the same either way (a character, a column).
 
+Each case runs in a directory with, besides `images/` (a copy of
+t/images), `more/`: the files of `scripts/cli_fixtures`, made by hand for
+what t/images has no example of (Photoshop notes, a PE file with a REPRO
+entry, the lens correction curves of a Canon EOS R6), and
+`Hasselblad.3fr` (ExifTool.tif by another name); and `loop/`, a directory
+that contains itself through a link, with a link to no file.
+
 ### `-ver -v`
 
 `-ver` alone prints `13.66` as Perl does (scripts read it); with `-v` the
