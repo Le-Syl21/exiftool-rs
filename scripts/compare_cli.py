@@ -160,6 +160,9 @@ def files(dir):
 
 def normalize(text, cwd, same_files=False):
     text = text.replace(cwd, "WORK").replace(src, "SRC")
+    # where perl found the module a warning comes from: the port, which has
+    # the modules inside, says "at Image/ExifTool/JXL.pm line N"
+    text = text.replace(" at SRC/lib/Image/", " at Image/")
     text = "".join(l for l in text.splitlines(True) if not VOLATILE.search(l) and (same_files or not BIRTH.search(l)))
     text = PTIME.sub(r"\1N", text)
     return NOW.sub("TODAY", text)
