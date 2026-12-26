@@ -107,6 +107,7 @@ pub fn process_ducky(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>>
     let mut pos = dir_info.get("DirStart");
     let dir_end = pl::add(&pos, &dir_info.get("DirLen"));
     set_byte_order(it, s("MM"))?;
+    pl::method(it, &et, "VerboseDir", vec![s("APP12 Ducky")])?;
     // process all data blocks in Ducky segment
     loop {
         if pl::gt(&pl::add(&pos, &n(4)), &dir_end) {

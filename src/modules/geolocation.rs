@@ -208,6 +208,7 @@ pub fn read_database(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>>
     for (k, (list_name, num_name)) in lists.iter().enumerate() {
         let list = la(it, list_name);
         let num = lh(it, num_name);
+        set_items(&list, vec![]);
         loop {
             line = f.read(&rs);
             if line.is_undef() {
@@ -245,6 +246,9 @@ pub fn read_database(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>>
             }
             feature_codes.push(line.clone());
         }
+    } else {
+        let def_feature_codes = la(it, "defFeatureCodes");
+        set_items(&feature_codes, def_feature_codes.items());
     }
     if err {
         pl::at(226);

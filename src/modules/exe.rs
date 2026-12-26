@@ -628,6 +628,18 @@ pub fn process_exe(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
                     if !(off.truthy() && seek(it, &raf, off, 0)? && pl::num_eq(&read(it, &raf, &buff, len.clone())?, &len)) {
                         return ret(n(1));
                     }
+                    // pain in the ass: timestamps aren't valid if a REPRO entry (type 16)
+                    // exists, so in this case return them as hex values not in the Time group
+                    let mut pos = n(0);
+                    while pl::le(&pl::add(&pos, &n(28)), &len) {
+                        if pl::num_eq(&call(it, "Get32u", vec![rf(&buff), pl::add(&pos, &n(12))])?, &n(16)) {
+                            et.set("ImageTypeRepro", n(1));
+                            let repro = pl::pkg_hash(it, "Image::ExifTool::EXE::Main").get("2").at(1);
+                            et.get_or_new_hash("TAG_INFO").set("TimeStamp", repro);
+                            break;
+                        }
+                        pos = pl::add(&pos, &n(28));
+                    }
                     let mut pos = n(0);
                     while pl::le(&pl::add(&pos, &n(28)), &len) {
                         'body: {

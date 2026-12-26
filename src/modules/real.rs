@@ -190,7 +190,7 @@ pub fn process_real_meta(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Val
         sub_prop_pos = pl::add(&sub_prop_pos, &pos);
         let _ = &sub_prop_pos;
         // validate what we have read so far
-        if pl::gt(&pl::add(&pos, &size), &dir_end) {
+        if pl::lt(&size, &n(28)) || pl::gt(&pl::add(&pos, &size), &dir_end) {
             break;
         }
         if pl::gt(&pl::add(&pl::add(&pos, &n(28)), &name_len), &dir_end) {

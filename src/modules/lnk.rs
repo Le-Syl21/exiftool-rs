@@ -233,6 +233,10 @@ pub fn process_item_id(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Val
                 break;
             }
             let mut len = call(it, "Get16u", vec![data_pt.clone(), beef_start.clone()])?;
+            if !pl::ge(&len, &n(8)) {
+                warn(it, &et, pl::s("Bad 0xbeef extension length)"))?;
+                break;
+            }
             let beef_id = call(it, "Get32u", vec![data_pt.clone(), pl::add(&beef_start, &n(4))])?;
             if !pl::num_eq(&band(&beef_id, 0xffff0000), &n(0xbeef0000)) {
                 warn(it, &et, pl::s("Invalid 0xbeef extension"))?;

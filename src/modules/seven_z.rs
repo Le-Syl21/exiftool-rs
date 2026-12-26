@@ -787,6 +787,11 @@ fn read_files_info_rs(it: &mut Interp, et: &Value, raf: &Value) -> ER<Value> {
     let mut buff = Value::Undef;
 
     let numfiles = read_uint64_rs(it, raf)?;
+    vprint(it, et, cat(&[s("Number of files: "), numfiles.clone(), s("\n")]))?;
+    if pl::gt(&numfiles, &n(100000)) {
+        warn(it, et, "Too many files in archive")?;
+        return Ok(Value::Undef);
+    }
     let out_files = Value::new_array(vec![]);
     let mut i = 0;
     while lt_i(i, &numfiles) {
@@ -795,7 +800,6 @@ fn read_files_info_rs(it: &mut Interp, et: &Value, raf: &Value) -> ER<Value> {
         out_files.push(new_file);
         i += 1;
     }
-    vprint(it, et, cat(&[s("Number of files: "), numfiles.clone(), s("\n")]))?;
     loop {
         read(it, raf, &mut buff, n(1))?;
         let prop = ord(&buff).to_i64();
@@ -850,16 +854,19 @@ fn read_files_info_rs(it: &mut Interp, et: &Value, raf: &Value) -> ER<Value> {
             if ord(&external).to_i64() == 0 {
                 read_attributes_rs(it, &buffer, &numfiles, &Value::new_array(defined), &out_files)?;
             } else {
-                // (ReadUINT64 is not defined: perl dies here)
-                let _dataindex = pl::call(it, "Image::ExifTool::7Z::ReadUINT64", vec![buffer.clone()])?;
+                //my $dataindex = ReadUINT64($buffer);
                 //TODO: try to read external data
             }
         }
     }
 }
 
-pub fn read_files_info(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
-    ret(read_files_info_rs(it, &arg(&a, 0), &arg(&a, 1))?)
+pub fn read_files_info(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>> {
+    let r = read_files_info_rs(it, &arg(&a, 0), &arg(&a, 1))?;
+    if r.is_undef() {
+        return pl::ret_nothing(want);
+    }
+    ret(r)
 }
 
 fn extract_header_info_rs(it: &mut Interp, et: &Value, raf: &Value) -> ER<Value> {

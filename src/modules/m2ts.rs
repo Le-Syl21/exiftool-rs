@@ -164,11 +164,15 @@ pub fn parse_pid(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     if pl::num_eq(&type_, &n(0x01)) || pl::num_eq(&type_, &n(0x02)) {
         // MPEG-1/MPEG-2 Video
         crate::runtime::require(it, "Image::ExifTool::MPEG")?;
-        pl::call(it, "Image::ExifTool::MPEG::ParseMPEGAudioVideo", vec![et.clone(), data_pt.clone()])?;
+        if !pl::call(it, "Image::ExifTool::MPEG::ParseMPEGAudioVideo", vec![et.clone(), data_pt.clone()])?.truthy() {
+            more = n(1);
+        }
     } else if pl::num_eq(&type_, &n(0x03)) || pl::num_eq(&type_, &n(0x04)) {
         // MPEG-1/MPEG-2 Audio
         crate::runtime::require(it, "Image::ExifTool::MPEG")?;
-        pl::call(it, "Image::ExifTool::MPEG::ParseMPEGAudio", vec![et.clone(), data_pt.clone()])?;
+        if !pl::call(it, "Image::ExifTool::MPEG::ParseMPEGAudio", vec![et.clone(), data_pt.clone()])?.truthy() {
+            more = n(1);
+        }
     } else if pl::num_eq(&type_, &n(6)) && pl::num_eq(&pid, &n(0x0300)) {
         // LIGOGPSINFO
         // unknown dashcam (../testpics/gps_video/Wrong Way pass.ts, 160 bytes, not fuzzed)
@@ -643,7 +647,7 @@ pub fn process_m2ts(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
     call(it, "SetByteOrder", vec![pl::s("MM")])?;
     let tag_table_ptr = call(it, "GetTagTable", vec![pl::s("Image::ExifTool::M2TS::Main")])?;
 
-    // PID lookup strings (will add to this with entries from program map table)
+    // PID lookup strings (will add to this with entries from program map table(s))
     let pid_name = Value::new_hash();
     hset(&pid_name, 0, pl::s("Program Association Table"));
     hset(&pid_name, 1, pl::s("Conditional Access Table"));

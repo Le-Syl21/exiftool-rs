@@ -278,7 +278,21 @@ pub fn get24u(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 /// Extract object from binary PLIST file at the current file position (ref 2)
 /// Inputs: 0) ExifTool ref, 1) PLIST info ref, 2) parent tag ID (undef for top)
 /// Returns: the object, or undef on error
-pub fn extract_object(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
+pub fn extract_object(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Value>> {
+    // (`local $$plistInfo{Depth}` of the array/set/dict branch, restored on every exit)
+    let plist_info = arg(&a, 1);
+    let old = plist_info.exists("Depth").then(|| plist_info.get("Depth"));
+    let r = extract_object_body(it, a, want);
+    match old {
+        Some(v) => plist_info.set("Depth", v),
+        None => {
+            plist_info.delete("Depth");
+        }
+    }
+    r
+}
+
+fn extract_object_body(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (et, plist_info, parent) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
     let raf = plist_info.get("RAF");
     let mut buff = Value::Undef;
@@ -375,6 +389,12 @@ pub fn extract_object(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
         // (might as well support surrogates too)
         } else if typ == 10 || typ == 12 || typ == 13 {
             // array, set or dict
+            let d = plist_info.get("Depth");
+            plist_info.set("Depth", pl::add(&if d.truthy() { d } else { n(0) }, &n(1)));
+            if pl::gt(&plist_info.get("Depth"), &n(100)) {
+                pl::method(it, &et, "Warn", vec![pl::s("Deep recursion in PLIST")])?;
+                return pl::ret_undef();
+            }
             // the remaining types store a list of references
             let ref_size = plist_info.get("RefSize");
             let ref_proc = plist_info.get("RefProc");

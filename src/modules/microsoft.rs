@@ -54,7 +54,7 @@ pub fn read_xtra_value(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Val
     loop {
         // (stored value includes size of $valLen and $valType, so subtract 6)
         let val_len = pl::sub(&et(it, "Get32u", vec![data_ref.clone(), pl::sub(&val_pos, &n(6))])?, &n(6));
-        if pl::gt(&pl::add(&val_pos, &val_len), &pl::length(&data)) {
+        if pl::lt(&val_len, &n(0)) || pl::gt(&pl::add(&val_pos, &val_len), &pl::length(&data)) {
             break;
         }
         let val_type = et(it, "Get16u", vec![data_ref.clone(), pl::sub(&val_pos, &n(2))])?;

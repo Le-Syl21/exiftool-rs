@@ -64,6 +64,10 @@ pub fn process_rwz(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     if rwz_size.truthy() {
         handle_tag(it, &et, &tag_table_ptr, "CompressionFactor", pl::div(&orig_size, &rwz_size)?)?;
     }
+    if pl::gt(&orig_size, &n(200000000)) {
+        warn(it, &et, s("Original file too large to extract metadata"))?;
+        return ret(n(1));
+    }
     // check version numbers
     let implemented = runtime::lex_scalar(it, MODULE, "implementedRawzorVersion").borrow().clone();
     if pl::gt(&req_vers, &implemented) {
@@ -105,7 +109,9 @@ pub fn process_rwz(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
             && pl::num_eq(&pl::add(&pl::add(&end0, &pl::sub(&end1, &pos1)), &pl::sub(&orig_size, &pos2)), &meta_size)
             && pl::le(&end0, &pos1)
             && pl::le(&pos1, &end1)
-            && pl::le(&end1, &pos2);
+            && pl::le(&end1, &pos2)
+            && pl::le(&pos2, &orig_size)
+            && pl::num_eq(&pl::add(&pl::add(&meta_size, &pl::sub(&pos1, &end0)), &pl::sub(&pos2, &end1)), &orig_size);
         if !ok {
             warn(it, &et, s("Error reading image metadata"))?;
             return ret(n(1));
