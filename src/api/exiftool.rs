@@ -195,6 +195,13 @@ impl NewValue {
         }
     }
 
+    /// Whether this sets a date of the file itself (FileModifyDate,
+    /// FileCreateDate), not one of its metadata.
+    fn is_file_date(&self) -> bool {
+        let is = |s: &str, names: [&str; 2]| names.iter().any(|n| s.eq_ignore_ascii_case(n));
+        self.value.is_some() && is(&self.tag, ["FileModifyDate", "FileCreateDate"]) && self.group.as_deref().is_none_or(|g| is(g, ["File", "System"]))
+    }
+
     /// `-Group:Tag=value`, as the request would be written on a command line.
     fn describe(&self) -> String {
         let name = self.name();
@@ -428,12 +435,61 @@ impl ExifTool {
     /// (ExifTool's "Nothing to do."). ExifTool's
     /// warnings ("Tag 'X' is not defined"...) are kept for
     /// [`write_warnings`](Self::write_warnings).
+    ///
+    /// `FileModifyDate` and `FileCreateDate` (Windows only) set the dates of
+    /// `dst_path` itself, once its content is written; each one set is
+    /// counted.
     pub fn write_info<P: AsRef<Path>, Q: AsRef<Path>>(&self, src_path: P, dst_path: Q) -> Result<u32> {
         let src_path = src_path.as_ref();
         let dst_path = dst_path.as_ref();
         self.set_write_warnings(Vec::new());
         fs::File::open(src_path).map_err(Error::Io)?;
 
+        let dates: Vec<NewValue> = self.requests.iter().filter_map(|r| match r {
+            Request::Set(nv) if nv.is_file_date() => Some(nv.clone()),
+            _ => None,
+        }).collect();
+        if dates.is_empty() {
+            return self.write_content(src_path, dst_path)?.map_err(Error::UnsupportedFileType);
+        }
+        // (the content is left alone when only the file's dates change)
+        let content = if dates.len() == self.requests.len() && same_file(src_path, dst_path) {
+            Err(nothing_to_do(&dates))
+        } else {
+            self.write_content(src_path, dst_path)?
+        };
+        let set = self.write_file_dates(dst_path, &dates)?;
+        match content {
+            Ok(n) => Ok(n + set),
+            Err(_) if set > 0 => Ok(set),
+            Err(e) => Err(Error::UnsupportedFileType(e)),
+        }
+    }
+
+    /// Set the dates of the file itself: ExifTool's `SetFileModifyDate`.
+    /// Returns how many were set, and adds its warnings to those of the write.
+    fn write_file_dates(&self, path: &Path, dates: &[NewValue]) -> Result<u32> {
+        let (path, dates, options) = (path.to_path_buf(), dates.to_vec(), self.options.clone());
+        let (set, new) = self.run(move |it| -> Result<_> {
+            let ops = dates.iter().map(|nv| pv_array(vec![pv_str("set"), pv_str(&nv.name()), nv.value.as_deref().map(pv_str).unwrap_or(PV::Undef)])).collect();
+            let r = call(it, "WriteFileDates", vec![pv_path(&path), pv_array(ops), pv_array(options.write_options())], Want::Scalar)?;
+            let f = engine::array(r.first().unwrap_or(&PV::Undef));
+            let warnings: Vec<String> = f.get(1).map(engine::array).unwrap_or_default().iter().map(engine::text).collect();
+            Ok((f.first().map(PV::to_i64).unwrap_or(0) as u32, warnings))
+        })?;
+        let mut warnings = self.write_warnings();
+        for w in new {
+            if !warnings.contains(&w) {
+                warnings.push(w);
+            }
+        }
+        self.set_write_warnings(warnings);
+        Ok(set)
+    }
+
+    /// The content's part of [`write_info`](Self::write_info). The inner
+    /// error is "nothing to do": the file was left alone.
+    fn write_content(&self, src_path: &Path, dst_path: &Path) -> Result<std::result::Result<u32, String>> {
         let requests = self.requests.clone();
         let options = self.options.clone();
         let (src, dst) = (src_path.to_path_buf(), dst_path.to_path_buf());
@@ -488,14 +544,11 @@ impl ExifTool {
             Some(edits) => edits,
             None => self.counted_requests(None),
         };
+        // (the dates of the file itself are not in its content: write_info
+        // sets and counts them)
+        let requests: Vec<NewValue> = requests.into_iter().filter(|nv| !nv.is_file_date()).collect();
         let in_place = same_file(src_path, dst_path);
-        let nothing_to_do = |skipped: usize| -> Result<u32> {
-            if !requests.is_empty() && skipped == requests.len() {
-                let described: Vec<String> = requests.iter().map(NewValue::describe).collect();
-                return Err(Error::UnsupportedFileType(format!("nothing to do: none of the requested changes could be written to this file ({})", described.join(", "))));
-            }
-            Ok(0)
-        };
+        let none_written = |skipped: usize| !requests.is_empty() && skipped == requests.len();
         if unchanged {
             // Nothing is counted. In place, the file is left alone, as the
             // exiftool application leaves it ("1 image files unchanged": no
@@ -504,23 +557,25 @@ impl ExifTool {
             // unchanged copy ("1 image files copied").
             if in_place {
                 let (_, skipped) = self.count_applied(src_path, src_path, &requests);
-                return nothing_to_do(skipped);
+                return Ok(if none_written(skipped) { Err(nothing_to_do(&requests)) } else { Ok(0) });
             }
             TempFile::create(dst_path, &output)?.persist(dst_path)?;
-            return Ok(0);
+            return Ok(Ok(0));
         }
         let temp = TempFile::create(dst_path, &output)?;
         let (applied, skipped) = self.count_applied(src_path, temp.path(), &requests);
         if in_place {
-            nothing_to_do(skipped)?;
+            if none_written(skipped) {
+                return Ok(Err(nothing_to_do(&requests)));
+            }
             // (an extension that rewrote the file the same, its values as
             // they were: unchanged too)
             if by_extension && applied == 0 {
-                return Ok(0);
+                return Ok(Ok(0));
             }
         }
         temp.persist(dst_path)?;
-        Ok(if !requests.is_empty() && skipped == requests.len() { 0 } else { applied })
+        Ok(Ok(if none_written(skipped) { 0 } else { applied }))
     }
 
     /// The new file an extension writes for a source ExifTool cannot
@@ -1161,6 +1216,12 @@ pub fn shift_datetime(datetime: &str, shift: &str) -> Option<String> {
         "{:04}:{:02}:{:02} {:02}:{:02}:{:02}",
         new_year, new_month, new_day, new_hour, new_min, new_sec
     ))
+}
+
+/// ExifTool's "Nothing to do.", with the requests that could not be written.
+fn nothing_to_do(requests: &[NewValue]) -> String {
+    let described: Vec<String> = requests.iter().map(NewValue::describe).collect();
+    format!("nothing to do: none of the requested changes could be written to this file ({})", described.join(", "))
 }
 
 /// Do `a` and `b` name the same file (the destination may not exist yet)?

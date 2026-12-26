@@ -19,7 +19,7 @@ facade does not read, convert or write metadata on its own.
 | `image_info(path)`, `exiftool_rs::image_info` | the same, as a name→value map |
 | `set_new_value(tag, value)` | queued; replayed as `SetNewValue($tag, $value, Shift => 0, Protected => 1)` (`Protected` unless the name has a wildcard), as the exiftool application does for `-TAG=VALUE` |
 | `set_new_values_from_file(src, tags)` | queued; replayed as `SetNewValuesFromFile($src, @tags)`; returns the number of tags it sets, counted as the application counts them for `-tagsFromFile` |
-| `write_info(src, dst)` | the queued requests replayed in order (after `SetNewValue()` clears those of an earlier call), `WriteInfo($src, \$out)` |
+| `write_info(src, dst)` | the queued requests replayed in order (after `SetNewValue()` clears those of an earlier call), `WriteInfo($src, \$out)`; then, for `FileModifyDate` and `FileCreateDate`, `SetFileModifyDate($dst, ...)` |
 | `register_extension(ext)`, `clear_extensions()` | none: a Rust writer `write_info` calls for a type `CanWrite` refuses (see Extensions) |
 | `write_warnings()` | the warnings of `SetNewValue`, `SetNewValuesFromFile` and `WriteInfo` (the `Warning` tags) |
 | `get_file_type(path)`, `file_type::detect_from_magic` | `ImageInfo(..., 'FileType')` with `FastScan => 3` |

@@ -655,6 +655,21 @@ sub Write {
     return [ $rtn, \$out, $warn, $err ];
 }
 
+# Set the dates of FILE itself (FileModifyDate, FileCreateDate) from the
+# queued requests, which WriteInfo does only when it writes the file itself.
+# Returns [ number of dates set, [ warnings ] ].
+sub WriteFileDates {
+    my ($file, $ops, $opts) = @_;
+    my ($et, $warn) = Queue($ops, $opts);
+    my $num = 0;
+    foreach my $tag ('FileModifyDate', 'FileCreateDate') {
+        ++$num if $et->SetFileModifyDate($file, undef, $tag) > 0;
+    }
+    my $info = $et->GetInfo('Warning');
+    push @$warn, map { $$info{$_} } $et->GetTagList($info);
+    return [ $num, $warn ];
+}
+
 # For a write ExifTool refused: the FileType of SRC (as ImageInfo finds
 # it), whether ExifTool can write that type, and the type of DST's name.
 sub WriteTypes {

@@ -55,7 +55,58 @@ fn local_tm(t: i64) -> Option<[i64; 9]> {
     Some([tm.tm_sec as i64, tm.tm_min as i64, tm.tm_hour as i64, tm.tm_mday as i64, tm.tm_mon as i64, tm.tm_year as i64, tm.tm_wday as i64, tm.tm_yday as i64, tm.tm_isdst as i64])
 }
 
-#[cfg(not(unix))]
+/// The C library's localtime, as perl's own on Windows: the zone of %ENV{TZ}
+/// if set, else the system's. It takes only the years 1970 to 3000: the
+/// others are converted, as perl does, in a like year (the same length,
+/// starting on the same day of the week) it can take.
+#[cfg(windows)]
+fn local_tm(t: i64) -> Option<[i64; 9]> {
+    use std::sync::Mutex;
+    // The C library has a copy of the environment, which std::env::set_var
+    // does not reach: the TZ last given to it.
+    static CRT_TZ: Mutex<Option<String>> = Mutex::new(None);
+    {
+        let mut known = CRT_TZ.lock().unwrap_or_else(|e| e.into_inner());
+        let tz = std::env::var("TZ").unwrap_or_default();
+        if known.as_deref() != Some(tz.as_str()) {
+            let value = std::ffi::CString::new(tz.as_str()).ok()?;
+            // SAFETY: both strings are NUL-terminated (an empty value
+            // removes the variable).
+            unsafe {
+                libc::putenv_s(c"TZ".as_ptr(), value.as_ptr());
+                libc::tzset();
+            }
+            *known = Some(tz);
+        }
+    }
+    let system = |t: i64| -> Option<[i64; 9]> {
+        let tt = t as libc::time_t;
+        let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+        // SAFETY: localtime_s writes into the tm we own.
+        if unsafe { libc::localtime_s(&mut tm, &tt) } != 0 {
+            return None;
+        }
+        Some([tm.tm_sec as i64, tm.tm_min as i64, tm.tm_hour as i64, tm.tm_mday as i64, tm.tm_mon as i64, tm.tm_year as i64, tm.tm_wday as i64, tm.tm_yday as i64, tm.tm_isdst as i64])
+    };
+    let year = gm_tm(t)[5] + 1900;
+    // (a day from either end, for the offset)
+    if t >= 86400 && year < 3000 {
+        return system(t);
+    }
+    let shape = |y: i64| {
+        let first = days_from_civil(y, 1, 1);
+        (days_from_civil(y + 1, 1, 1) - first, (first + 4).rem_euclid(7))
+    };
+    let like = (2010..2038).find(|&y| shape(y) == shape(year))?;
+    let shift = (days_from_civil(like, 1, 1) - days_from_civil(year, 1, 1)) * 86400;
+    let tm = system(t + shift)?;
+    let as_utc = days_from_civil(tm[5] + 1900, tm[4] + 1, tm[3]) * 86400 + tm[2] * 3600 + tm[1] * 60 + tm[0];
+    let mut out = gm_tm(as_utc - shift);
+    out[8] = tm[8];
+    Some(out)
+}
+
+#[cfg(not(any(unix, windows)))]
 fn local_tm(_t: i64) -> Option<[i64; 9]> {
     None
 }
