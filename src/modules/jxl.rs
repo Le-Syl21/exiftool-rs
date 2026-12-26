@@ -892,7 +892,10 @@ pub fn process_jbrd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
     loop {
         let mut marker = 0xc0 + bits.get(6);
         markers.push(marker);
-        if marker == 0xd9 {
+        // (`|| bits.error` is not in ExifTool 13.71: past the end of a damaged
+        // box GetBits returns 0 forever, and perl loops until it has no memory
+        // left. The error is reported below, as for the other reads.)
+        if marker == 0xd9 || bits.error {
             break;
         }
         if marker & 0xf0 == 0xe0 {
