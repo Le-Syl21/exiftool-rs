@@ -1,11 +1,12 @@
 //! Image::ExifTool::Jpeg2000 (Image/ExifTool/Jpeg2000.pm), ported sub by sub (see docs/port/PORTING.md).
 //!
-//! Read JPEG 2000 meta information (and JPEG XL, JUMBF/C2PA and the
-//! Brotli-compressed 'brob' boxes, through the IO::Compress::Brotli and
-//! IO::Uncompress::Brotli natives).
+//! Read/write JPEG 2000 meta information (and the boxes of JPEG XL, see
+//! jxl.rs, JUMBF/C2PA and the Brotli-compressed 'brob' boxes, through the
+//! IO::Compress::Brotli and IO::Uncompress::Brotli natives).
 
 use crate::interp::eval::ER;
 use crate::interp::{Interp, Want};
+use crate::modules::jxl::Bits;
 use crate::modules::random_access::cell;
 use crate::perl::Value;
 use crate::pl::{self, arg, cap, n, re, ret};
@@ -13,16 +14,16 @@ use crate::pl::{self, arg, cap, n, re, ret};
 const MODULE: &str = "Image::ExifTool::Jpeg2000";
 
 /// `Image::ExifTool::NAME(ARGS)` (the functions imported with :DataAccess :Utils).
-fn call(it: &mut Interp, name: &str, args: Vec<Value>) -> ER<Value> {
+pub(super) fn call(it: &mut Interp, name: &str, args: Vec<Value>) -> ER<Value> {
     pl::call(it, &format!("Image::ExifTool::{name}"), args)
 }
 
-fn m(it: &mut Interp, et: &Value, name: &str, args: Vec<Value>) -> ER<Value> {
+pub(super) fn m(it: &mut Interp, et: &Value, name: &str, args: Vec<Value>) -> ER<Value> {
     pl::method(it, et, name, args)
 }
 
 /// `$raf->Read($buff, $len)`: the count, with `buff` updated.
-fn read(it: &mut Interp, raf: &Value, buff: &mut Value, len: Value) -> ER<Value> {
+pub(super) fn read(it: &mut Interp, raf: &Value, buff: &mut Value, len: Value) -> ER<Value> {
     let mut args = [buff.clone(), len];
     let r = pl::method_mut(it, raf, "Read", &mut args, Want::Scalar)?;
     *buff = args[0].clone();
@@ -30,24 +31,24 @@ fn read(it: &mut Interp, raf: &Value, buff: &mut Value, len: Value) -> ER<Value>
 }
 
 /// `$raf->Read($buff, $len) == $len`
-fn read_eq(it: &mut Interp, raf: &Value, buff: &mut Value, len: &Value) -> ER<bool> {
+pub(super) fn read_eq(it: &mut Interp, raf: &Value, buff: &mut Value, len: &Value) -> ER<bool> {
     let r = read(it, raf, buff, len.clone())?;
     Ok(pl::num_eq(&r, len))
 }
 
 /// `Write($outfile, LIST)`: true on success.
-fn write(it: &mut Interp, outfile: &Value, items: &[Value]) -> ER<bool> {
+pub(super) fn write(it: &mut Interp, outfile: &Value, items: &[Value]) -> ER<bool> {
     let mut args = vec![outfile.clone()];
     args.extend_from_slice(items);
     Ok(call(it, "Write", args)?.truthy())
 }
 
-fn seek(it: &mut Interp, raf: &Value, pos: Value, whence: i64) -> ER<bool> {
+pub(super) fn seek(it: &mut Interp, raf: &Value, pos: Value, whence: i64) -> ER<bool> {
     Ok(m(it, raf, "Seek", vec![pos, n(whence)])?.truthy())
 }
 
 /// String concatenation of several values.
-fn cat(parts: &[&Value]) -> Value {
+pub(super) fn cat(parts: &[&Value]) -> Value {
     let mut v = Vec::new();
     for p in parts {
         v.extend_from_slice(&p.to_bytes());
@@ -55,7 +56,7 @@ fn cat(parts: &[&Value]) -> Value {
     Value::bytes(v)
 }
 
-fn inc_changed(et: &Value) {
+pub(super) fn inc_changed(et: &Value) {
     et.set("CHANGED", pl::add(&et.get("CHANGED"), &n(1)));
 }
 
@@ -197,22 +198,90 @@ pub fn process_jumd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
     ret(n(1))
 }
 
-/// Warn about error in Brotli compression/decompression
-/// Inputs: 0) ExifTool ref, 1) box type, 2) true for decoding (Uncompress)
-pub fn brotli_warn(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
-    let (et, type_, uncompress) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
-    let (enc, mod_) = if uncompress.truthy() { ("decoding", "Uncompress") } else { ("encoding", "Compress") };
-    m(it, &et, "Warn", vec![cat(&[&pl::s("Error "), &pl::s(enc), &pl::s(" '"), &type_, &pl::s("' brob box")])])?;
-    ret(m(it, &et, "Warn", vec![pl::s(&format!("Try updating to IO::{mod_}::Brotli 0.004 or later"))])?)
+/// Brotli compress data
+/// Inputs: 0) ExifTool ref, 1) data ref, 2) data type
+/// Returns: Compressed data on success, or undef on failure
+/// - returns uncompressed Brotli stream for jbrd box if library not available
+pub fn brotli_compress(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
+    ret(brotli_compress1(it, &arg(&a, 0), &arg(&a, 1), &arg(&a, 2))?)
 }
 
-fn brotli_warn1(it: &mut Interp, et: &Value, type_: &Value, uncompress: bool) -> ER<()> {
-    let mut a = vec![et.clone(), type_.clone()];
-    if uncompress {
-        a.push(n(1));
+fn brotli_compress1(it: &mut Interp, et: &Value, data: &Value, type_: &Value) -> ER<Value> {
+    // handle simple case of compressing zero-length data
+    if !pl::length(data).truthy() {
+        return Ok(Value::bytes(b"\x3b"));
     }
-    brotli_warn(it, a, Want::Void)?;
-    Ok(())
+    let err = if !try_require(it, "IO::Compress::Brotli")? {
+        "Install IO::Compress::Brotli to write Brotli-compressed metadata"
+    } else {
+        let buff = eval_call(it, "IO::Compress::Brotli::bro", vec![data.clone()])?.unwrap_or_default();
+        if !it.get_scalar("main::@").truthy() && buff.truthy() {
+            return Ok(buff);
+        }
+        "Compress error. Try updating to IO::Compress::Brotli 0.004 or later"
+    };
+    m(it, et, "Warn", vec![pl::s(err)])?;
+    if !type_.eq_str("jbrd") {
+        return Ok(Value::Undef); // (other types will revert back to 'Exif' or 'xml ' box)
+    }
+    if pl::gt(&pl::length(data), &n(0x1000000)) {
+        m(it, et, "Error", vec![pl::s("Exceeded jbrd size limit")])?;
+        return Ok(Value::Undef);
+    }
+
+    // fallback: return as uncompressed data with Brotli header
+    let mut bits = Bits::default();
+    crate::runtime::require(it, "Image::ExifTool::JXL")?;
+    bits.set(4, 0x0b); // wbits
+    bits.set(1, 0); // is_last
+    bits.set_sel4(&[[16, 1], [20, 1], [24, 1], [32, 0]], pl::length(data).to_i64());
+    bits.set(1, 1); // is_uncompressed
+    Ok(cat(&[&Value::bytes(bits.data), data, &pl::s("\x03")])) // 0x03 is the end marker
+}
+
+/// Uncompress Brotli data
+/// Inputs: 0) ExifTool ref, 1) data ref, 2) data type, 3) max uncompressed length
+/// Returns: compressed data on success, or undef on failure
+pub fn brotli_uncompress(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
+    ret(brotli_uncompress1(it, &arg(&a, 0), &arg(&a, 1), &arg(&a, 2), &arg(&a, 3))?)
+}
+
+fn brotli_uncompress1(it: &mut Interp, et: &Value, data: &Value, _type: &Value, max_len: &Value) -> ER<Value> {
+    if !pl::length(data).truthy() {
+        return Ok(Value::Undef);
+    }
+    let bytes = data.to_bytes();
+    // handle trivial case of compressed zero-length data
+    if bytes.len() == 1 && bytes[0] & 0x30 == 0x30 {
+        return Ok(pl::s(""));
+    }
+    let err = if !try_require(it, "IO::Uncompress::Brotli")? {
+        "Install IO::Uncompress::Brotli to process Brotli-compressed metadata"
+    } else {
+        let max_len = if max_len.truthy() { max_len.clone() } else { n(100000000) };
+        let buff = eval_call(it, "IO::Uncompress::Brotli::unbro", vec![data.clone(), max_len])?;
+        if !it.get_scalar("main::@").truthy() {
+            return Ok(buff.unwrap_or_default());
+        }
+        "Uncompress error. Try updating to IO::Uncompress::Brotli 0.004 or later"
+    };
+    // fallback: check for uncompressed data and return it if possible
+    crate::runtime::require(it, "Image::ExifTool::JXL")?;
+    let mut bits = Bits::new(4, bytes.to_vec()); // (4 to skip WBITS)
+    if bits.get(1) == 0 {
+        // is_last?
+        let len = bits.get_sel4(&[[16, 1], [20, 1], [24, 1], [0, -1]]);
+        if len > 0 && bits.get(1) != 0 {
+            // is_uncompressed
+            let pos = (bits.pos + 7) / 8;
+            if pos + len + 1 == bytes.len() as i64 {
+                return Ok(pl::substr(data, pos, Some(len)));
+            }
+        }
+    }
+    let name = if et.get("IsWriting").truthy() { "Error" } else { "Warn" };
+    m(it, et, name, vec![pl::s(err)])?;
+    Ok(Value::Undef)
 }
 
 /// Create new JPEG 2000 boxes when writing
@@ -221,6 +290,9 @@ fn brotli_warn1(it: &mut Interp, et: &Value, type_: &Value, uncompress: bool) ->
 /// Returns: 1 on success
 pub fn create_new_boxes(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (et, outfile) = (arg(&a, 0), arg(&a, 1));
+    if et.get("jbrdInfo").truthy() {
+        return ret(n(1)); // completely different logic if jbrd box exists (grrr)
+    }
     let add_tags = et.get("AddJp2Tags");
     let add_dirs = et.get("AddJp2Dirs");
     et.delete("AddJp2Tags");
@@ -249,21 +321,23 @@ pub fn create_new_boxes(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Valu
     }
     // add UUID boxes (and/or JXL Exif/XML boxes)
     let main = pl::pkg_hash(it, "Image::ExifTool::Jpeg2000::Main");
+    let exif_xmp_name = crate::runtime::lex_hash(it, MODULE, "exifXmpName");
     for dir_name in sorted_keys(&add_dirs) {
         // handle JPEG XL XMP and EXIF
-        if dir_name.eq_str("xml ") || dir_name.eq_str("Exif") {
-            let (mut tag, dir) = if dir_name.eq_str("xml ") { (pl::s("xml "), "XMP") } else { (pl::s("Exif"), "EXIF") };
+        if exif_xmp_name.get(dir_name.to_bytes()).truthy() {
+            let mut tag = dir_name.clone();
+            let dir = exif_xmp_name.get(tag.to_bytes());
             let mut tag_info = main.get(tag.to_bytes());
             if tag_info.is_array() {
                 tag_info = tag_info.at(1); // (hack for stupid JXL XMP)
             }
             let subdir = tag_info.get("SubDirectory");
             let mut tag_table = call(it, "GetTagTable", vec![subdir.get("TagTable")])?;
-            if dir == "XMP" {
+            if dir.eq_str("XMP") {
                 tag_table = call(it, "GetTagTable", vec![pl::s("Image::ExifTool::XMP::Main")])?;
             }
             let di = Value::new_hash();
-            di.set("DirName", pl::s(dir));
+            di.set("DirName", dir.clone());
             di.set("Parent", tag.clone());
             let compress = m(it, &et, "Options", vec![pl::s("Compress")])?;
             if et.get("IsJXL").truthy() && compress.truthy() {
@@ -274,19 +348,13 @@ pub fn create_new_boxes(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Valu
                 // not sure why, but EXIF box is padded with leading 0's in my sample
                 let mut pad = if dir_name.eq_str("Exif") { Value::bytes(b"\0\0\0\0") } else { pl::s("") };
                 if et.get("IsJXL").truthy() && compress.truthy() {
+                    let dat = brotli_compress1(it, &et, &pl::concat(&pad, &newdir), &tag)?;
                     // create as Brotli-compressed metadata
-                    if try_require(it, "IO::Compress::Brotli")? {
-                        let compressed = eval_call(it, "IO::Compress::Brotli::bro", vec![pl::concat(&pad, &newdir)])?.unwrap_or_default();
-                        if it.get_scalar("main::@").truthy() || !compressed.truthy() {
-                            brotli_warn1(it, &et, &dir_name, false)?;
-                        } else {
-                            m(it, &et, "VPrint", vec![n(0), pl::s(&format!("  Writing Brotli-compressed {dir}\n"))])?;
-                            newdir = compressed;
-                            pad = tag.clone();
-                            tag = pl::s("brob");
-                        }
-                    } else {
-                        m(it, &et, "Warn", vec![pl::s("Install IO::Compress::Brotli to create Brotli-compressed metadata")])?;
+                    if !dat.is_undef() {
+                        m(it, &et, "VPrint", vec![n(0), cat(&[&pl::s("  Writing Brotli-compressed "), &dir, &pl::s("\n")])])?;
+                        newdir = dat;
+                        pad = tag.clone();
+                        tag = pl::s("brob");
                     }
                 }
                 let boxhdr = pl::concat(&pl::pack("N", &[pl::add(&pl::add(&pl::length(&newdir), &pl::length(&pad)), &n(8))])?, &tag);
@@ -405,11 +473,17 @@ pub fn process_jpeg2000_box(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
     let out_buff = cell(Value::Undef);
     let uuid_h = crate::runtime::lex_hash(it, MODULE, "uuid");
     let is_image_data = crate::runtime::lex_hash(it, MODULE, "isImageData");
+    let exif_xmp_name = crate::runtime::lex_hash(it, MODULE, "exifXmpName");
 
     if data_pt.truthy() {
-        // save C2PA JUMBF as a block if requested
-        if dir_name.eq_str("JUMBF") && et.get("REQ_TAG_LOOKUP").get("jumbf").truthy() && !dir_info.get("NoBlockSave").truthy() {
-            pl::at(1046);
+        if et.get("IsWriting").truthy() {
+            // hack necessary to write Jpeg2000 directory in other file types (eg. C2PA in TIFF)
+            if !outfile.truthy() {
+                outfile = n(1);
+            }
+        } else if dir_name.eq_str("JUMBF") && et.get("REQ_TAG_LOOKUP").get("jumbf").truthy() && !dir_info.get("NoBlockSave").truthy() {
+            // save C2PA JUMBF as a block if requested
+            pl::at(1089);
             if dir_start.truthy() || _dir_len.to_bytes() != pl::length(&pl::sderef(&data_pt)?).to_bytes() {
                 let dat = pl::substr(&pl::sderef(&data_pt)?, dir_start.to_i64(), Some(_dir_len.to_i64()));
                 m(it, &et, "FoundTag", vec![pl::s("JUMBF"), pl::sref(dat)])?;
@@ -488,20 +562,24 @@ pub fn process_jpeg2000_box(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
         box_len = pl::unpack1(&format!("x{} N", pos.to_i64()), &pl::sderef(&data_pt)?)?; // (length includes header and data)
         box_id = pl::substr(&pl::sderef(&data_pt)?, pl::add(&pos, &n(4)).to_i64(), Some(4));
         // (ftbl box contains flst boxes with absolute file offsets, not currently handled)
-        if outfile.truthy() && box_id.eq_str("ftbl") {
-            m(it, &et, "Error", vec![pl::s("Can't yet handle fragmented JPX files")])?;
-            return ret(n(-1));
-        }
-        // remove old colr boxes if necessary
-        if do_colour.truthy() && box_id.eq_str("colr") {
-            if pl::num_eq(&do_colour, &n(1)) {
-                // did we successfully write the new colr box?
-                m(it, &et, "VPrint", vec![n(1), pl::s("    - Jpeg2000:ColorSpec\n")])?;
-                inc_changed(&et);
-                continue;
+        if outfile.truthy() {
+            if box_id.eq_str("ftbl") {
+                m(it, &et, "Error", vec![pl::s("Can't yet handle fragmented JPX files")])?;
+                return ret(n(-1));
+            } else if box_id.eq_str("colr") && do_colour.truthy() {
+                // remove old colr boxes if necessary
+                if pl::num_eq(&do_colour, &n(1)) {
+                    // did we successfully write the new colr box?
+                    m(it, &et, "VPrint", vec![n(1), pl::s("    - Jpeg2000:ColorSpec\n")])?;
+                    if raf.truthy() {
+                        m(it, &et, "Error", vec![pl::s("Unexpected top-level 'colr' box")])?;
+                    }
+                    inc_changed(&et);
+                    continue;
+                }
+                m(it, &et, "Warn", vec![pl::s("Out-of-order colr box encountered")])?;
+                do_colour = Value::Undef;
             }
-            m(it, &et, "Warn", vec![pl::s("Out-of-order colr box encountered")])?;
-            do_colour = Value::Undef;
         }
         _last_box = box_id.clone();
         pos = pl::add(&pos, &hdr_len); // move to end of box header
@@ -615,6 +693,10 @@ pub fn process_jpeg2000_box(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
             }
             value_ptr = n(0);
             data_len = box_len.clone();
+            if et.get("jbrdInfo").truthy() && (box_id.eq_str("jxlc") || (box_id.eq_str("jxlp") && buff.borrow().to_bytes().first().is_some_and(|c| *c >= 0x80))) {
+                // read/write jbrd-affected metadata now that we have everything we need
+                pl::call(it, "Image::ExifTool::JXL::Finish_jbrd", vec![et.clone(), dir_info.clone()])?;
+            }
         } else if pl::gt(&pl::add(&pos, &box_len), &dir_end) {
             err = pl::s("");
             break;
@@ -714,6 +796,34 @@ pub fn process_jpeg2000_box(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
             subdir_info.set("DirName", if sdn.truthy() { sdn } else { tag_info.get("Name") });
             subdir_info.set("OutFile", outfile.clone());
             subdir_info.set("Base", pl::add(&pl::add(&base, &data_pos), &subdir_start));
+            let mut fake_id = box_id.clone();
+            if box_id.eq_str("brob") {
+                // I have seen 'brob' ID's with funny cases, so standardize these
+                if re(r"^xml ", "i").is_match(&pl::sderef(&data_pt)?) {
+                    fake_id = pl::s("xml ");
+                }
+                if re(r"^Exif", "i").is_match(&pl::sderef(&data_pt)?) {
+                    fake_id = pl::s("Exif");
+                }
+            }
+            let exif_xmp = exif_xmp_name.get(fake_id.to_bytes());
+            let jbrd = et.get("jbrdInfo");
+            if !jbrd.is_undef() && exif_xmp.truthy() {
+                if jbrd.truthy() {
+                    // completely different logic if jbrd box exists in JXL (grrr)
+                    let meta = Value::new_hash();
+                    meta.set("DataPt", data_pt.clone());
+                    meta.set("BoxID", box_id.clone());
+                    jbrd.get_or_new_hash("BoxMeta").set(fake_id.to_bytes(), meta);
+                    if verbose.truthy() {
+                        m(it, &et, "VPrint", vec![n(2), pl::concat(&et.get("INDENT"), &pl::s("  (deferred processing)\n"))])?;
+                    }
+                    continue; // process later
+                }
+                if !(et.get("TAGS_FROM_FILE").truthy() || et.get("DEL_GROUP").get("*").truthy() || et.get("DEL_GROUP").get(exif_xmp.to_bytes()).truthy()) {
+                    m(it, &et, "Warn", vec![cat(&[&pl::s("Out-of-place "), &exif_xmp, &pl::s(" box may result in duplicate metadata")])])?;
+                }
+            }
             let uuid = uuid_h.get(tag_info.get("Name").to_bytes());
             // remove "UUID-" prefix to allow appropriate directories to be written as a block
             let mut sdn = subdir_info.get("DirName");
@@ -724,16 +834,6 @@ pub fn process_jpeg2000_box(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
             let sub_table = if st.truthy() { st } else { tag_table_ptr.clone() };
             if outfile.truthy() {
                 // (special case for brob box, which may be EXIF or XMP)
-                let mut fake_id = box_id.clone();
-                if box_id.eq_str("brob") {
-                    // I have seen 'brob' ID's with funny cases, so standardize these
-                    if re(r"^xml ", "i").is_match(&pl::sderef(&data_pt)?) {
-                        fake_id = pl::s("xml ");
-                    }
-                    if re(r"^Exif", "i").is_match(&pl::sderef(&data_pt)?) {
-                        fake_id = pl::s("Exif");
-                    }
-                }
                 let mut newdir = Value::Undef;
                 // only edit writable UUID, Exif and jp2h boxes
                 if uuid.truthy() || fake_id.eq_str("Exif") || (fake_id.eq_str("xml ") && et.get("IsJXL").truthy()) || (box_id.eq_str("jp2h") && et.get("EDIT_DIRS").get("jp2h").truthy()) {
@@ -742,29 +842,27 @@ pub fn process_jpeg2000_box(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
                     if compress.truthy() && et.get("IsJXL").truthy() {
                         subdir_info.set("Compact", n(1));
                     }
+                    let old_changed = et.get("CHANGED");
                     newdir = m(it, &et, "WriteDirectory", vec![subdir_info.clone(), sub_table.clone(), subdir.get("WriteProc")])?;
+                    if pl::num_eq(&et.get("CHANGED"), &old_changed) {
+                        newdir = Value::Undef;
+                    }
                     if !newdir.is_undef() && !pl::length(&newdir).truthy() {
                         continue; // next if deleting the box
                     }
                     // compress JXL EXIF or XMP metadata if requested
-                    if !newdir.is_undef() && et.get("IsJXL").truthy() && !compress.is_undef() && (fake_id.eq_str("Exif") || fake_id.eq_str("xml ")) {
+                    if !newdir.is_undef() && et.get("IsJXL").truthy() && !compress.is_undef() && exif_xmp.truthy() {
                         if compress.truthy() && !box_id.eq_str("brob") {
+                            let pad = if box_id.eq_str("Exif") { Value::bytes(b"\0\0\0\0") } else { pl::s("") };
                             // rewrite as a Brotli-compressed 'brob' box
-                            if try_require(it, "IO::Compress::Brotli")? {
-                                let pad = if box_id.eq_str("Exif") { Value::bytes(b"\0\0\0\0") } else { pl::s("") };
-                                let compressed = eval_call(it, "IO::Compress::Brotli::bro", vec![pl::concat(&pad, &newdir)])?.unwrap_or_default();
-                                if it.get_scalar("main::@").truthy() || !compressed.truthy() {
-                                    brotli_warn1(it, &et, &box_id, false)?;
-                                } else {
-                                    m(it, &et, "VPrint", vec![n(0), cat(&[&pl::s("  Writing Brotli-compressed "), &box_id, &pl::s("\n")])])?;
-                                    newdir = pl::concat(&box_id, &compressed);
-                                    box_id = pl::s("brob");
-                                    subdir_start = n(0);
-                                    value_ptr = n(0);
-                                    inc_changed(&et);
-                                }
-                            } else {
-                                m(it, &et, "Warn", vec![pl::s("Install IO::Compress::Brotli to write Brotli-compressed metadata")])?;
+                            let dat = brotli_compress1(it, &et, &pl::concat(&pad, &newdir), &box_id)?;
+                            if !dat.is_undef() {
+                                m(it, &et, "VPrint", vec![n(0), cat(&[&pl::s("  Writing Brotli-compressed "), &box_id, &pl::s("\n")])])?;
+                                newdir = pl::concat(&box_id, &dat);
+                                box_id = pl::s("brob");
+                                subdir_start = n(0);
+                                value_ptr = n(0);
+                                inc_changed(&et);
                             }
                         } else if !compress.truthy() && box_id.eq_str("brob") {
                             // (in this case, ProcessBrotli has returned uncompressed data,
@@ -776,6 +874,10 @@ pub fn process_jpeg2000_box(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
                             inc_changed(&et);
                         }
                     }
+                } else if box_id.eq_str("jbrd") && et.get("jbrdInfo").truthy() {
+                    // process jbrd now and write later
+                    m(it, &et, "ProcessDirectory", vec![subdir_info.clone(), sub_table.clone()])?;
+                    continue;
                 } else if !uuid.is_undef() {
                     m(it, &et, "Warn", vec![cat(&[&pl::s("Not editing "), &tag_info.get("Name"), &pl::s(" box")]), n(1)])?;
                 }
@@ -785,14 +887,7 @@ pub fn process_jpeg2000_box(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
                 if box_id.eq_str("brob") {
                     // (can't make tag Name 'XMP' or 'Exif' for Brotli-compressed tags because it
                     //  would break the logic in WriteDirectory(), so we do a lookup here instead)
-                    let k = if fake_id.eq_str("xml ") {
-                        "XMP"
-                    } else if fake_id.eq_str("Exif") {
-                        "EXIF"
-                    } else {
-                        ""
-                    };
-                    add_dirs.delete(k);
+                    add_dirs.delete(exif_xmp.to_bytes());
                 } else {
                     add_dirs.delete(tag_info.get("Name").to_bytes()); // (eg. 'EXIF' or 'XMP')
                 }
@@ -826,7 +921,7 @@ pub fn process_jpeg2000_box(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
                         err = pl::s("JPEG 2000 format error");
                         break;
                     }
-                    m(it, &et, "Warn", vec![cat(&[&pl::s("Unrecognized "), &tag_info.get("Name"), &pl::s(" box")])])?;
+                    m(it, &et, "Warn", vec![cat(&[&pl::s("Error processing "), &tag_info.get("Name"), &pl::s(" box")])])?;
                 }
             }
         } else if tag_info.get("Format").truthy() && !outfile.truthy() {
@@ -849,6 +944,10 @@ pub fn process_jpeg2000_box(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
             }
         }
     }
+    if et.get("jbrdInfo").truthy() {
+        m(it, &et, "Error", vec![pl::s("JXL structural problem? jbrd not processed")])?;
+        et.set("jbrdInfo", n(0));
+    }
     if !err.is_undef() {
         if !err.truthy() {
             err = pl::s("Truncated JPEG 2000 box");
@@ -867,46 +966,8 @@ pub fn process_jpeg2000_box(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
     ret(n(1))
 }
 
-/// Return bits from a bitstream object
-/// Inputs: 0) array ref, 1) number of bits
-/// Returns: specified number of bits as an integer, and shifts input bitstream
-pub fn get_bits(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
-    let (arr, mut nb) = (arg(&a, 0), arg(&a, 1).to_i64());
-    let mut v: i64 = 0;
-    let mut bit: i64 = 1;
-    while nb != 0 {
-        nb -= 1;
-        let mut i = 0;
-        pl::at(1385);
-        pl::aderef(&arr)?; // ($i<@$a dies unless $a is an ARRAY ref)
-        while i < arr.len() {
-            // consume bits LSB first
-            let x = arr.at(i as i64).to_i64();
-            let set = x & 1;
-            arr.set_at(i, n(((x as u64) >> 1) as i64));
-            if i != 0 {
-                if set != 0 {
-                    let p = arr.at(i as i64 - 1).to_i64();
-                    arr.set_at(i - 1, n(p | 0x80));
-                }
-            } else {
-                if set != 0 {
-                    v |= bit;
-                }
-                bit <<= 1;
-            }
-            i += 1;
-        }
-    }
-    ret(n(v))
-}
-
-fn get_bits1(it: &mut Interp, arr: &Value, nb: Value) -> ER<Value> {
-    Ok(get_bits(it, vec![arr.clone(), nb], Want::Scalar)?.pop().unwrap_or_default())
-}
-
 /// Read/write Brotli-encoded metadata
-/// Inputs: 0) ExifTool ref, 1) dirInfoRef, 2) tag table ref
+/// Inputs: 0) ExifTool ref, 1) dirInfo ref, 2) tag table ref
 /// Returns: 1 on success when reading, or new data when writing (undef if unchanged)
 /// (ref https://libjxl.readthedocs.io/en/latest/api_decoder.html)
 pub fn process_brotli(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
@@ -921,7 +982,7 @@ pub fn process_brotli(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
     let is_writing = dir_info.get("IsWriting");
     let mut type_ = pl::substr(&pl::sderef(&data_pt)?, 0, Some(4));
     if !is_writing.truthy() {
-        m(it, &et, "VerboseDir", vec![cat(&[&pl::s("Decrypted Brotli '"), &type_, &pl::s("'")])])?;
+        m(it, &et, "VerboseDir", vec![cat(&[&pl::s("Uncompressed Brotli '"), &type_, &pl::s("'")])])?;
     }
     let lt = pl::lc(&type_);
     let std_type = match &*lt.to_bytes() {
@@ -938,151 +999,81 @@ pub fn process_brotli(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>
         m(it, &et, "Warn", vec![cat(&[&pl::s("Incorrect case for Brotli '"), &type_, &pl::s("' data (should be '"), &std_type, &pl::s("')")])])?;
         type_ = std_type;
     }
-    if try_require(it, "IO::Uncompress::Brotli")? {
-        if is_writing.truthy() && !try_require(it, "IO::Compress::Brotli")? {
-            m(it, &et, "Warn", vec![pl::s("Install IO::Compress::Brotli to write Brotli-compressed metadata")])?;
-            return pl::ret_undef();
-        }
-        let compress = m(it, &et, "Options", vec![pl::s("Compress")])?;
-        let verbose = if is_writing.truthy() { n(0) } else { m(it, &et, "Options", vec![pl::s("Verbose")])? };
-        let dat = cell(pl::substr(&pl::sderef(&data_pt)?, 4, None));
-        let d0 = dat.borrow().clone();
-        if let Some(d) = eval_call(it, "IO::Uncompress::Brotli::unbro", vec![d0, n(100000000)])? {
-            *dat.borrow_mut() = d;
-        }
-        if it.get_scalar("main::@").truthy() {
-            brotli_warn1(it, &et, &type_, true)?;
-            return ret(n(1));
-        }
-        if pl::gt(&verbose, &n(2)) {
-            m(it, &et, "VerboseDump", vec![Value::ScalarRef(dat.clone()), pl::s("Prefix"), pl::concat(&et.get("INDENT"), &pl::s("  "))])?;
-        }
-        let di = Value::new_hash();
-        di.set("DataPt", Value::ScalarRef(dat.clone()));
-        if type_.eq_str("xml ") {
-            di.set("DirName", pl::s("XMP")); // (necessary for block read/write)
-            crate::runtime::require(it, "Image::ExifTool::XMP")?;
-            if is_writing.truthy() {
-                if compress.truthy() {
-                    di.set("Compact", n(1)); // (no need to add padding if writing compressed)
-                }
-                let w = m(it, &et, "WriteDirectory", vec![di.clone(), tag_table_ptr.clone()])?;
-                *dat.borrow_mut() = w;
-            } else {
-                pl::call(it, "Image::ExifTool::XMP::ProcessXMP", vec![et.clone(), di.clone(), tag_table_ptr.clone()])?;
-            }
-        } else if type_.eq_str("Exif") {
-            di.set("DirName", pl::s("EXIF")); // (necessary for block read/write)
-            let d = dat.borrow().clone();
-            let off = if pl::gt(&pl::length(&d), &n(4)) { pl::unpack1("N", &d)? } else { n(0) };
-            di.set("DirStart", pl::add(&n(4), &off));
-            if pl::gt(&di.get("DirStart"), &pl::length(&dat.borrow())) {
-                m(it, &et, "Warn", vec![cat(&[&pl::s("Corrupted Brotli '"), &type_, &pl::s("' data")])])?;
-            } else if is_writing.truthy() {
-                let wt = Value::Code(it.sub_ref("Image::ExifTool::WriteTIFF"));
-                let mut w = m(it, &et, "WriteDirectory", vec![di.clone(), tag_table_ptr.clone(), wt])?;
-                // add back header word
-                if !w.is_undef() && pl::length(&w).truthy() {
-                    w = pl::concat(&Value::bytes(b"\0\0\0\0"), &w);
-                }
-                *dat.borrow_mut() = w;
-            } else {
-                m(it, &et, "ProcessTIFF", vec![di.clone(), tag_table_ptr.clone()])?;
-            }
-        } else if type_.eq_str("jumb") {
-            if is_writing.truthy() {
-                return pl::ret_undef(); // (can't yet write JUMBF)
-            }
-            process_jumb(it, vec![et.clone(), di.clone(), tag_table_ptr.clone()], Want::Scalar)?; // (untested)
-        }
-        if is_writing.truthy() {
-            let d = dat.borrow().clone();
-            if d.is_undef() {
-                return pl::ret_undef();
-            }
-            // rewrite as uncompressed if Compress option is set to 0 (or '')
-            if !compress.is_undef() && !compress.truthy() {
-                return ret(d);
-            }
-            let c = eval_call(it, "IO::Compress::Brotli::bro", vec![d.clone()])?;
-            let d = c.unwrap_or(d);
-            if it.get_scalar("main::@").truthy() {
-                brotli_warn1(it, &et, &type_, false)?;
-                return pl::ret_undef();
-            }
-            m(it, &et, "VPrint", vec![n(0), cat(&[&pl::s("  Writing Brotli-compressed "), &type_, &pl::s("\n")])])?;
-            return ret(pl::concat(&type_, &d));
-        }
-    } else {
-        m(it, &et, "Warn", vec![pl::s("Install IO::Uncompress::Brotli to decode Brotli-compressed metadata")])?;
+    let d0 = pl::substr(&pl::sderef(&data_pt)?, 4, None);
+    let dat = brotli_uncompress1(it, &et, &d0, &type_, &Value::Undef)?;
+    if dat.is_undef() {
         if is_writing.truthy() {
             return pl::ret_undef();
         }
+        return ret(n(0));
     }
-    ret(n(1))
-}
-
-/// Extract parameters from JPEG XL codestream
-/// Inputs: 0) ExifTool ref, 1) dirInfo ref (with DataPt), 2) optional tag table ref
-/// Returns: 1 on success
-pub fn process_jxl_codestream(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
-    let (et, dir_info, mut tag_tbl) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
-    let data_pt = dir_info.get("DataPt");
-    pl::at(1487);
-    let data = pl::sderef(&data_pt)?;
-
-    if !re(r"^(\0\0\0\0)?\xff\x0a", "").is_match(&data) {
-        // validate codestream
-        return ret(n(if tag_tbl.truthy() { 1 } else { 0 })); // fail if it was a JXL codestream file
+    let dat = cell(dat);
+    let compress = m(it, &et, "Options", vec![pl::s("Compress")])?;
+    let verbose = if is_writing.truthy() { n(0) } else { m(it, &et, "Options", vec![pl::s("Verbose")])? };
+    if pl::gt(&verbose, &n(2)) {
+        m(it, &et, "VerboseDump", vec![Value::ScalarRef(dat.clone()), pl::s("Prefix"), pl::concat(&et.get("INDENT"), &pl::s("  "))])?;
     }
-    // ignore if already extracted (ie. subsequent jxlp boxes)
-    if et.get("ProcessedJXLCodestream").truthy() {
-        return ret(n(1));
-    }
-    et.set("ProcessedJXLCodestream", n(1));
-    // work with first 64 bytes of codestream data
-    // (and add padding if necessary to avoid unpacking past end of data)
-    let mut dat = if pl::gt(&pl::length(&data), &n(64)) {
-        pl::substr(&data, 0, Some(64))
-    } else if pl::lt(&pl::length(&data), &n(18)) {
-        pl::concat(&data, &Value::bytes([0u8; 18])) // (so we'll have a minimum 14 bytes to work with)
-    } else {
-        data.clone()
-    };
-    re(r"^\0\0\0\0", "").subst(&mut dat, false, |_| Vec::new()); // remove jxlp header word
-    let arr = Value::new_array(pl::unpack("x2C12", &dat)?);
-    let (x, y);
-    let small = get_bits1(it, &arr, n(1))?;
-    if small.truthy() {
-        y = pl::mul(&pl::add(&get_bits1(it, &arr, n(5))?, &n(1)), &n(8));
-    } else {
-        let sel = get_bits1(it, &arr, n(2))?;
-        let nb = [9, 13, 18, 30].get(sel.to_i64() as usize).copied().map_or(Value::Undef, n);
-        y = pl::add(&get_bits1(it, &arr, nb)?, &n(1));
-    }
-    let ratio = get_bits1(it, &arr, n(3))?;
-    if pl::num_eq(&ratio, &n(0)) {
-        if small.truthy() {
-            x = pl::mul(&pl::add(&get_bits1(it, &arr, n(5))?, &n(1)), &n(8));
+    let di = Value::new_hash();
+    di.set("DataPt", Value::ScalarRef(dat.clone()));
+    let old_changed = et.get("CHANGED");
+    if type_.eq_str("xml ") {
+        di.set("DirName", pl::s("XMP")); // (necessary for block read/write)
+        crate::runtime::require(it, "Image::ExifTool::XMP")?;
+        if is_writing.truthy() {
+            if compress.truthy() {
+                di.set("Compact", n(1)); // (no need to add padding if writing compressed)
+            }
+            let mut w = m(it, &et, "WriteDirectory", vec![di.clone(), tag_table_ptr.clone()])?;
+            if pl::num_eq(&et.get("CHANGED"), &old_changed) {
+                w = Value::Undef;
+            }
+            *dat.borrow_mut() = w;
         } else {
-            let sel = get_bits1(it, &arr, n(2))?;
-            let nb = [9, 13, 18, 30].get(sel.to_i64() as usize).copied().map_or(Value::Undef, n);
-            x = pl::add(&get_bits1(it, &arr, nb)?, &n(1));
+            pl::call(it, "Image::ExifTool::XMP::ProcessXMP", vec![et.clone(), di.clone(), tag_table_ptr.clone()])?;
         }
-    } else {
-        let r = [[1, 1], [12, 10], [4, 3], [3, 2], [16, 9], [5, 4], [2, 1]][(ratio.to_i64() - 1) as usize];
-        x = pl::int(&pl::div(&pl::mul(&y, &n(r[0])), &n(r[1]))?);
+    } else if type_.eq_str("Exif") {
+        di.set("DirName", pl::s("EXIF")); // (necessary for block read/write)
+        let d = dat.borrow().clone();
+        let off = if pl::gt(&pl::length(&d), &n(4)) { pl::unpack1("N", &d)? } else { n(0) };
+        di.set("DirStart", pl::add(&n(4), &off));
+        if pl::gt(&di.get("DirStart"), &pl::length(&d)) {
+            m(it, &et, "Warn", vec![cat(&[&pl::s("Corrupted Brotli '"), &type_, &pl::s("' data")])])?;
+        } else if is_writing.truthy() {
+            let wt = Value::Code(it.sub_ref("Image::ExifTool::WriteTIFF"));
+            let mut w = m(it, &et, "WriteDirectory", vec![di.clone(), tag_table_ptr.clone(), wt])?;
+            if pl::num_eq(&et.get("CHANGED"), &old_changed) {
+                w = Value::Undef;
+            }
+            // add back header word
+            if !w.is_undef() && pl::length(&w).truthy() {
+                w = pl::concat(&Value::bytes(b"\0\0\0\0"), &w);
+            }
+            *dat.borrow_mut() = w;
+        } else {
+            m(it, &et, "ProcessTIFF", vec![di.clone(), tag_table_ptr.clone()])?;
+        }
+    } else if type_.eq_str("jumb") {
+        if is_writing.truthy() {
+            return pl::ret_undef(); // (can't yet write JUMBF)
+        }
+        process_jumb(it, vec![et.clone(), di.clone(), tag_table_ptr.clone()], Want::Scalar)?; // (untested)
     }
-    if !tag_tbl.truthy() {
-        tag_tbl = call(it, "GetTagTable", vec![pl::s("Image::ExifTool::Jpeg2000::JXL")])?;
+    if is_writing.truthy() {
+        let d = dat.borrow().clone();
+        if d.is_undef() {
+            return pl::ret_undef();
+        }
+        // rewrite as uncompressed if Compress option is set to 0 (or '')
+        if !compress.is_undef() && !compress.truthy() {
+            return ret(d);
+        }
+        let buff = brotli_compress1(it, &et, &d, &type_)?;
+        if buff.is_undef() {
+            return pl::ret_undef();
+        }
+        m(it, &et, "VPrint", vec![n(0), cat(&[&pl::s("  Writing Brotli-compressed "), &type_, &pl::s("\n")])])?;
+        return ret(pl::concat(&type_, &buff));
     }
-    m(it, &et, "HandleTag", vec![tag_tbl.clone(), pl::s("ImageWidth"), x])?;
-    m(it, &et, "HandleTag", vec![tag_tbl.clone(), pl::s("ImageHeight"), y])?;
-    let mut orientation = n(1);
-    if !get_bits1(it, &arr, n(1))?.truthy() && get_bits1(it, &arr, n(1))?.truthy() {
-        orientation = pl::add(&get_bits1(it, &arr, n(3))?, &n(1));
-    }
-    m(it, &et, "HandleTag", vec![tag_tbl, pl::s("Orientation"), orientation])?;
     ret(n(1))
 }
 
@@ -1154,7 +1145,12 @@ pub fn process_jp2(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
             if !write(it, &outfile, &[hdr.clone()])? {
                 return ret(n(-1));
             }
-            if et.get("IsJXL").truthy() {
+            if et.get("jbrdInfo").truthy() {
+                // JXL with jbrd box (grrr)
+                m(it, &et, "InitWriteDirs", vec![pl::s("JPEG")])?; // will assemble JPEG file for writing
+                et.get_or_new_hash("ADD_DIRS").delete("ICC_Profile"); // can't add ICC_Profile
+                et.set("AddJp2Tags", Value::new_hash()); // (don't add JP2 tags in jbrd-JXL files)
+            } else if et.get("IsJXL").truthy() {
                 let jxl_map = crate::runtime::lex_hash(it, MODULE, "jxlMap");
                 m(it, &et, "InitWriteDirs", vec![jxl_map])?;
                 et.set("AddJp2Tags", Value::new_hash()); // (don't add JP2 tags in JXL files)
@@ -1204,90 +1200,16 @@ pub fn process_jp2(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     })
 }
 
-/// Read/write meta information in a JPEG XL image
-/// Inputs: 0) ExifTool object reference, 1) dirInfo reference
-/// Returns: 1 on success, 0 if this wasn't a valid JPEG XL file, -1 on write error
-pub fn process_jxl(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
-    let (et, dir_info) = (arg(&a, 0), arg(&a, 1));
-    let raf = dir_info.get("RAF");
-    let outfile = dir_info.get("OutFile");
-    let (mut hdr, mut buff) = (Value::Undef, Value::Undef);
-
-    pl::at(1630);
-    if !read_eq(it, &raf, &mut hdr, &n(12))? {
-        return ret(n(0));
-    }
-    if &hdr.to_bytes()[..] == b"\0\0\0\x0cJXL \x0d\x0a\x87\x0a" {
-        // JPEG XL in ISO BMFF container
-        et.set("IsJXL", n(1));
-    } else if re(r"^\xff\x0a", "").is_match(&hdr) {
-        // JPEG XL codestream
-        if outfile.truthy() {
-            if et.path(&["OPTIONS", "IgnoreMinorErrors"]).truthy() {
-                m(it, &et, "Warn", vec![pl::s("Wrapped JXL codestream in ISO BMFF container")])?;
-            } else {
-                m(it, &et, "Error", vec![pl::s("Will wrap JXL codestream in ISO BMFF container for writing"), n(1)])?;
-                return ret(n(0));
-            }
-            et.set("IsJXL", n(2));
-            let buff = pl::sref(Value::bytes(b"\0\0\0\x0cJXL \x0d\x0a\x87\x0a\0\0\0\x14ftypjxl \0\0\0\0jxl "));
-            // add metadata to empty ISO BMFF container
-            let r = m(it, &pl::s("File::RandomAccess"), "new", vec![buff])?;
-            dir_info.set("RAF", r);
-        } else {
-            m(it, &et, "SetFileType", vec![pl::s("JXL Codestream"), pl::s("image/jxl"), pl::s("jxl")])?;
-            if et.get("ImageDataHash").truthy() && seek(it, &raf, n(0), 0)? {
-                m(it, &et, "ImageDataHash", vec![raf.clone(), Value::Undef, pl::s("JXL")])?;
-            }
-            let di = Value::new_hash();
-            di.set("DataPt", pl::sref(hdr.clone()));
-            return process_jxl_codestream(it, vec![et.clone(), di], Want::Scalar);
-        }
-    } else {
-        return ret(n(0));
-    }
-    if !seek(it, &raf, n(0), 0)? {
-        m(it, &et, "Error", vec![pl::s("Seek error")])?;
-        return ret(n(0));
-    }
-
-    let success = process_jp2(it, vec![et.clone(), dir_info.clone()], Want::Scalar)?.pop().unwrap_or_default();
-
-    if outfile.truthy() && pl::gt(&success, &n(0)) && pl::num_eq(&et.get("IsJXL"), &n(2)) {
-        // attach the JXL codestream box to the ISO BMFF file
-        if !seek(it, &raf, n(0), 2)? {
-            return ret(n(-1));
-        }
-        let size = m(it, &raf, "Tell", vec![])?;
-        if !seek(it, &raf, n(0), 0)? {
-            return ret(n(-1));
-        }
-        call(it, "SetByteOrder", vec![pl::s("MM")])?;
-        let s32 = call(it, "Set32u", vec![pl::add(&size, &n(8))])?;
-        if !write(it, &outfile, &[s32, pl::s("jxlc")])? {
-            return ret(n(-1));
-        }
-        while read(it, &raf, &mut buff, n(65536))?.truthy() {
-            if !write(it, &outfile, &[buff.clone()])? {
-                return ret(n(-1));
-            }
-        }
-    }
-    ret(success)
-}
-
 /// Register the subs ported so far; the others still run from the Perl.
 pub fn register(it: &mut Interp) {
     it.define_native("Image::ExifTool::Jpeg2000::ProcessJUMB", process_jumb);
     it.define_native("Image::ExifTool::Jpeg2000::ProcessJUMD", process_jumd);
-    it.define_native("Image::ExifTool::Jpeg2000::BrotliWarn", brotli_warn);
+    it.define_native("Image::ExifTool::Jpeg2000::BrotliCompress", brotli_compress);
+    it.define_native("Image::ExifTool::Jpeg2000::BrotliUncompress", brotli_uncompress);
     it.define_native("Image::ExifTool::Jpeg2000::CreateNewBoxes", create_new_boxes);
     it.define_native("Image::ExifTool::Jpeg2000::CreateColorSpec", create_color_spec);
     it.define_native("Image::ExifTool::Jpeg2000::ProcessJpeg2000Box", process_jpeg2000_box);
-    it.define_native("Image::ExifTool::Jpeg2000::GetBits", get_bits);
     it.define_native("Image::ExifTool::Jpeg2000::ProcessBrotli", process_brotli);
-    it.define_native("Image::ExifTool::Jpeg2000::ProcessJXLCodestream", process_jxl_codestream);
     it.define_native("Image::ExifTool::Jpeg2000::ProcessJUMBF", process_jumbf);
     it.define_native("Image::ExifTool::Jpeg2000::ProcessJP2", process_jp2);
-    it.define_native("Image::ExifTool::Jpeg2000::ProcessJXL", process_jxl);
 }

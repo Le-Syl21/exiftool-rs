@@ -79,6 +79,7 @@ pub mod jpeg2000;
 pub mod jpeg_digest;
 pub mod json;
 pub mod jvc;
+pub mod jxl;
 pub mod kandao;
 pub mod kodak;
 pub mod kyocera_raw;
@@ -268,6 +269,7 @@ pub static REGISTRARS: &[(&str, Registrar)] = &[
     ("Image::ExifTool::JPEGDigest", jpeg_digest::register),
     ("Image::ExifTool::JSON", json::register),
     ("Image::ExifTool::JVC", jvc::register),
+    ("Image::ExifTool::JXL", jxl::register),
     ("Image::ExifTool::Jpeg2000", jpeg2000::register),
     ("Image::ExifTool::Kandao", kandao::register),
     ("Image::ExifTool::Kodak", kodak::register),
