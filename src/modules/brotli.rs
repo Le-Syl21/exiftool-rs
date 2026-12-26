@@ -3,7 +3,7 @@
 //! library (the one the perl modules use), so compressed output is the same
 //! bytes (measured: 197 of 197 inputs identical to Perl's).
 
-use mbrotli::{Compressor, Decompressor, DecoderConfig, EncoderConfig, Quality, Window};
+use mbrotli::{Compressor, DecodeError, Decompressor, DecoderConfig, EncoderConfig, Quality, Window};
 
 use crate::interp::eval::die;
 use crate::interp::Interp;
@@ -19,12 +19,21 @@ fn bro(data: &[u8], quality: u8, lgwin: u8) -> Option<Vec<u8>> {
 }
 
 /// `unbro($data, $maxsize)`: fails beyond maxsize, as the perl module.
+/// What follows the end of the stream is ignored, as it is there
+/// (BrotliDecoderDecompress).
 fn unbro(data: &[u8], max: usize) -> Option<Vec<u8>> {
     let mut d = Decompressor::new(DecoderConfig::default()).ok()?;
     // Room for `max` bytes, not zeroed: the callers pass 100 MB, which
     // zeroing up front made the main cost of a small Brotli box.
     let mut out = Vec::with_capacity(max);
-    let n = d.decompress_to_uninit(data, out.spare_capacity_mut()).ok()?;
+    let n = match d.decompress_to_uninit(data, out.spare_capacity_mut()) {
+        Ok(n) => n,
+        Err(DecodeError::TrailingData { offset }) => {
+            let stream = data.get(..usize::try_from(offset).ok()?)?;
+            d.decompress_to_uninit(stream, out.spare_capacity_mut()).ok()?
+        }
+        Err(_) => return None,
+    };
     // SAFETY: decompress_to_uninit initialized the first `n` spare bytes.
     unsafe { out.set_len(n) };
     out.shrink_to_fit();
