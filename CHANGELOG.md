@@ -2,30 +2,12 @@
 
 All notable changes to `exiftool-rs` are documented here.
 
-## [1.4.0] - 2026-12-27
-
-The two changes of the GUI are by Panke-ki (#73, #74).
-
-### Added
-
-- GUI only: the About window has a box to turn off the check for a newer version at startup
-  (ticked by default; `check_updates=no` in `gui.conf`), and a button to check now. In the
-  21 languages.
+## [Unreleased]
 
 ### Added
 
 - API: with `Options::keep_original`, `write_info` in place keeps the file as it was before its
   first write, as `FILE_original`, as the application does without `-overwrite_original`.
-
-### Changed
-
-- The Linux ARM archives of the releases are named `arm64`, like the macOS ones (`aarch64`
-  before). This release and the next ones also carry them under their former names.
-
-### Fixed
-
-- GUI: the links of the About window open in the browser, and copy and paste use the
-  system's clipboard (`eframe`'s `links` and `clipboard` features were not enabled).
 
 ### Fixed
 
@@ -38,7 +20,28 @@ The two changes of the GUI are by Panke-ki (#73, #74).
   sounds ExifTool knows.
 - GUI only: edits not saved are no longer lost when going to another file or closing the window,
   which asks first whether to save them. Saving keeps the original of the file beside it, as
-  `photo.jpg_original`.
+  `photo.jpg_original`. When ExifTool refuses some of the edits, those stay, to be corrected or
+  asked about; they were dropped with the saved ones.
+
+## [1.4.0] - 2026-12-27
+
+The two changes of the GUI are by Panke-ki (#73, #74).
+
+### Added
+
+- GUI only: the About window has a box to turn off the check for a newer version at startup
+  (ticked by default; `check_updates=no` in `gui.conf`), and a button to check now. In the
+  21 languages.
+
+### Changed
+
+- The Linux ARM archives of the releases are named `arm64`, like the macOS ones (`aarch64`
+  before). This release and the next ones also carry them under their former names.
+
+### Fixed
+
+- GUI: the links of the About window open in the browser, and copy and paste use the
+  system's clipboard (`eframe`'s `links` and `clipboard` features were not enabled).
 
 ## [1.3.0] - 2026-12-26
 
