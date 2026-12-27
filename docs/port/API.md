@@ -361,6 +361,10 @@ They are read on two threads, each with its `ExifTool` (`binary` and
 decodes, else the ThumbnailImage, PreviewImage, JpgFromRaw... ExifTool
 extracts, turned as Orientation says.
 
+A folder is gone through for the pictures, videos and sounds ExifTool
+knows, PDF and EPS documents and metadata files. A file picked, or dropped
+on the window, is always among them, and the one shown.
+
 ## Differences with the root crate
 
 The root crate had its own readers and writers; the facade has ExifTool's.

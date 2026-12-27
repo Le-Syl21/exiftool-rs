@@ -19,6 +19,10 @@ All notable changes to `exiftool-rs` are documented here.
 - API, and the GUI's Save: the time `write_info` takes grows with the size of the file, no longer
   with its square (a JPEG of 40 MB: 0.1 s, 9 s before). The output for a file over 64 MB goes to
   the disk as ExifTool writes it, instead of being held in memory.
+- GUI only: the file opened, or dropped on the window, is the one shown and edited. For one of a
+  type the window did not know (JXL, 3FR, NRW, M4A, DOCX...), it was the first file of the folder,
+  and the edits were saved in that one. A folder is gone through for all the pictures, videos and
+  sounds ExifTool knows.
 
 ## [1.3.0] - 2026-12-26
 

@@ -142,6 +142,9 @@ struct App {
     et: ExifTool,
     /// All files in current folder
     files: Vec<std::path::PathBuf>,
+    /// The extensions looked up so far: whether a folder's files that have
+    /// it are gone through
+    listed: std::collections::HashMap<String, bool>,
     /// Current file index
     current: usize,
     /// Extracted tags for current file
@@ -274,6 +277,7 @@ impl App {
             // tag descriptions and values in the language, by ExifTool
             et: ExifTool::with_options(Self::options(&lang)),
             files: Vec::new(),
+            listed: std::collections::HashMap::new(),
             current: 0,
             tags: Vec::new(),
             groups: Vec::new(),
@@ -315,77 +319,32 @@ impl App {
     }
 
     fn open_file(&mut self, path: &std::path::Path) {
-        self.files = vec![path.to_path_buf()];
-        self.strip_at = None;
-        self.current = 0;
-        self.load_current();
+        self.show_files(vec![path.to_path_buf()], 0);
+    }
+
+    /// Opens a file picked, or dropped on the window, with the others of its
+    /// folder to go through. It is the one shown, and edited, whatever its
+    /// type: a file the folder is not gone through for is added to them.
+    fn open_in_folder(&mut self, path: &std::path::Path) {
+        let mut files = path.parent().map(|folder| self.files_of(folder)).unwrap_or_default();
+        let at = files.iter().position(|f| f == path).unwrap_or_else(|| {
+            let at = files.partition_point(|f| f.as_path() < path);
+            files.insert(at, path.to_path_buf());
+            at
+        });
+        self.show_files(files, at);
     }
 
     fn open_folder(&mut self, path: &std::path::Path) {
-        let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(path)
-            .into_iter()
-            .flatten()
-            .filter_map(|e| e.ok())
-            .map(|e| e.path())
-            .filter(|p| p.is_file())
-            .filter(|p| {
-                // Filter by supported extensions
-                if let Some(ext) = p.extension().and_then(|e| e.to_str()) {
-                    let ext_lower = ext.to_lowercase();
-                    matches!(
-                        ext_lower.as_str(),
-                        "jpg"
-                            | "jpeg"
-                            | "tif"
-                            | "tiff"
-                            | "png"
-                            | "gif"
-                            | "bmp"
-                            | "webp"
-                            | "cr2"
-                            | "cr3"
-                            | "crw"
-                            | "nef"
-                            | "dng"
-                            | "arw"
-                            | "orf"
-                            | "raf"
-                            | "rw2"
-                            | "pef"
-                            | "x3f"
-                            | "iiq"
-                            | "mrw"
-                            | "sr2"
-                            | "srf"
-                            | "mp4"
-                            | "mov"
-                            | "avi"
-                            | "mkv"
-                            | "mts"
-                            | "m2ts"
-                            | "mp3"
-                            | "flac"
-                            | "wav"
-                            | "ogg"
-                            | "aac"
-                            | "pdf"
-                            | "psd"
-                            | "heif"
-                            | "heic"
-                            | "avif"
-                            | "xmp"
-                            | "mie"
-                            | "exv"
-                    )
-                } else {
-                    false
-                }
-            })
-            .collect();
-        files.sort();
+        let files = self.files_of(path);
+        self.show_files(files, 0);
+    }
+
+    /// Shows a file among those to go through.
+    fn show_files(&mut self, files: Vec<std::path::PathBuf>, current: usize) {
         self.files = files;
         self.strip_at = None;
-        self.current = 0;
+        self.current = current;
         if !self.files.is_empty() {
             self.load_current();
         } else {
@@ -393,17 +352,46 @@ impl App {
         }
     }
 
-    /// Opens a file picked in the file dialog, with the other files of its
-    /// folder to go through.
+    /// The files of a folder to go through, in order.
+    fn files_of(&mut self, folder: &std::path::Path) -> Vec<std::path::PathBuf> {
+        let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(folder)
+            .into_iter()
+            .flatten()
+            .filter_map(|e| e.ok())
+            .map(|e| e.path())
+            .filter(|p| p.is_file())
+            .filter(|p| p.extension().and_then(|e| e.to_str()).is_some_and(|ext| self.is_listed(ext)))
+            .collect();
+        files.sort();
+        files
+    }
+
+    /// Whether a folder's files with this extension are gone through: the
+    /// pictures, videos and sounds ExifTool knows, PDF and EPS documents,
+    /// and metadata files (XMP, MIE, EXV); not what it reads of the rest
+    /// (archives, texts, programs...).
+    fn is_listed(&mut self, ext: &str) -> bool {
+        use exiftool_rs::file_type::{detect_from_extension, FileType};
+        *self.listed.entry(ext.to_lowercase()).or_insert_with_key(|ext| {
+            let listed = |t: FileType| {
+                matches!(t.mime_type().split('/').next(), Some("image" | "video" | "audio"))
+                    // (of the type `application`)
+                    || matches!(t.code(), "PSD" | "EIP" | "MIFF" | "DICOM" | "MXF" | "RM" | "PDF" | "EPS" | "XMP" | "MIE" | "EXV")
+            };
+            let mut types = FileType::all().iter().copied().filter(|t| t.extensions().contains(&ext.as_str())).peekable();
+            if types.peek().is_some() {
+                types.any(listed)
+            } else {
+                // (ExifTool's own list has more, and takes an interpreter)
+                detect_from_extension(ext).is_some_and(listed)
+            }
+        })
+    }
+
+    /// Opens a file picked in the file dialog.
     fn pick_file(&mut self) {
         if let Some(path) = rfd::FileDialog::new().pick_file() {
-            if let Some(parent) = path.parent() {
-                self.open_folder(parent);
-                if let Some(idx) = self.files.iter().position(|f| f == &path) {
-                    self.current = idx;
-                    self.load_current();
-                }
-            }
+            self.open_in_folder(&path);
         }
     }
 
@@ -1413,15 +1401,8 @@ impl App {
         if let Some(path) = dropped {
             if path.is_dir() {
                 self.open_folder(&path);
-            } else if let Some(parent) = path.parent() {
-                // Open the file's parent folder and navigate to it
-                self.open_folder(parent);
-                if let Some(idx) = self.files.iter().position(|f| f == &path) {
-                    self.current = idx;
-                    self.load_current();
-                }
             } else {
-                self.open_file(&path);
+                self.open_in_folder(&path);
             }
         }
 
@@ -1959,5 +1940,65 @@ mod tests {
             }
         }
         assert!(missing.is_empty(), "{missing:#?}");
+    }
+
+    /// A file as the system drops it on the window.
+    #[derive(Debug)]
+    struct Dropped(std::path::PathBuf);
+
+    impl egui::DroppedFile for Dropped {
+        fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+
+        fn bytes(&self) -> Result<Vec<u8>, String> {
+            std::fs::read(&self.0).map_err(|e| e.to_string())
+        }
+    }
+
+    fn drop_on(app: &mut App, ctx: &egui::Context, path: &std::path::Path) {
+        let dropped: egui::DroppedFileHandle = std::sync::Arc::new(Dropped(path.to_path_buf()));
+        let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(820.0, 760.0)));
+        let mut out = ctx.run_ui(egui::RawInput { screen_rect, dropped_files: vec![dropped], ..Default::default() }, |ui| app.show(ui));
+        out.textures_delta.clear();
+    }
+
+    #[test]
+    fn the_file_chosen_is_the_one_shown_and_edited() {
+        let dir = two_files("gui_chosen");
+        std::fs::copy("tests/images/JXL2.jxl", dir.join("z.jxl")).unwrap();
+        // (a document: a folder is not gone through for these)
+        std::fs::copy("tests/images/OOXML.docx", dir.join("notes.docx")).unwrap();
+        let mut app = App::new(None, Some("en".to_string()));
+        let ctx = headless();
+        let listed = |app: &App| -> Vec<String> { app.files.iter().map(|f| f.file_name().unwrap().to_string_lossy().into_owned()).collect() };
+        // (dropped: a file picked in the dialog goes the same way)
+        for (chosen, among) in [("notes.docx", vec!["a.jpg", "b.jpg", "notes.docx", "z.jxl"]), ("b.jpg", vec!["a.jpg", "b.jpg", "z.jxl"]), ("z.jxl", vec!["a.jpg", "b.jpg", "z.jxl"])] {
+            drop_on(&mut app, &ctx, &dir.join(chosen));
+            assert_eq!(app.files[app.current], dir.join(chosen));
+            assert_eq!(shown(&app, "FileName").map(|s| s.1), Some(chosen.into()));
+            assert_eq!(listed(&app), among);
+        }
+        // the edits are its own
+        app.pending_edits = vec![("Artist".into(), "x".into())];
+        app.save_edits();
+        assert_eq!(shown(&app, "Artist").map(|s| s.1), Some("x".into()), "{}", app.status);
+        for other in ["a.jpg", "b.jpg"] {
+            assert!(std::fs::read(dir.join(other)).unwrap() == std::fs::read(CANON).unwrap(), "{other} was changed");
+        }
+    }
+
+    #[test]
+    fn a_folder_is_gone_through_for_its_pictures_videos_and_sounds() {
+        let dir = two_files("gui_folder_types");
+        let mut listed = vec!["a.jpg", "b.jpg", "c.jxl", "d.3FR", "e.nrw", "f.m4a", "g.insv", "h.thm", "i.psd", "j.mxf", "k.pdf", "l.xmp"];
+        for name in listed.iter().skip(2).chain(&["x.docx", "x.zip", "x.exe", "x.txt", "x.unknown", "x"]) {
+            std::fs::write(dir.join(name), "").unwrap();
+        }
+        let mut app = App::new(None, Some("en".to_string()));
+        app.open_folder(&dir);
+        listed.sort();
+        assert_eq!(app.files, listed.iter().map(|n| dir.join(n)).collect::<Vec<_>>());
+        assert_eq!(app.current, 0);
     }
 }
