@@ -77,8 +77,10 @@ unicode-width = "0.2"
 # Symbols 2 (the monochrome marks ✏ ✔ ◀ ▶) and Color Emoji (🌐 ⚙ 🌞 🌙).
 eframe = { version = "0.38", optional = true, default-features = false, features = [
     "accesskit",
+    "clipboard",
     "default_fonts",
     "glow",
+    "links",
     "wayland",
     "web_screen_reader",
     "x11",
