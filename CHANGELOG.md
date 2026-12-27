@@ -2,7 +2,9 @@
 
 All notable changes to `exiftool-rs` are documented here.
 
-## [Unreleased]
+## [1.4.0] - 2026-12-27
+
+The two changes of the GUI are by Panke-ki (#73, #74).
 
 ### Added
 
@@ -13,7 +15,7 @@ All notable changes to `exiftool-rs` are documented here.
 ### Changed
 
 - The Linux ARM archives of the releases are named `arm64`, like the macOS ones (`aarch64`
-  before). The next releases also carry them under their former names.
+  before). This release and the next ones also carry them under their former names.
 
 ### Fixed
 
