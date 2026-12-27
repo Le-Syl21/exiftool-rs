@@ -10,10 +10,13 @@ use crate::App;
 /// Starts looking for a newer release.
 pub fn start(ctx: &egui::Context) -> Updater {
     // the files of the releases, as .github/workflows/ci.yml names them
-    let file = match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("macos", "aarch64") => "macos-arm64.tar.gz".to_string(),
-        ("windows", arch) => format!("windows-{arch}.zip"),
-        (os, arch) => format!("{os}-{arch}.tar.gz"),
+    let arch = match std::env::consts::ARCH {
+        "aarch64" => "arm64",
+        arch => arch,
+    };
+    let file = match std::env::consts::OS {
+        "windows" => format!("windows-{arch}.zip"),
+        os => format!("{os}-{arch}.tar.gz"),
     };
     let app = app_update::App::new("Le-Syl21/exiftool-rs", exiftool_rs::VERSION)
         .asset(format!("exiftool-rs-gui-{file}"))

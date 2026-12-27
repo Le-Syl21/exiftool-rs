@@ -95,7 +95,7 @@ jobs:
             label: linux-x86_64
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
-            label: linux-aarch64
+            label: linux-arm64
           - os: macos-latest
             target: aarch64-apple-darwin
             label: macos-arm64
@@ -644,6 +644,16 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           path: ${{ runner.temp }}/artifacts
+
+      # Up to 1.3.0, the Linux ARM builds were named aarch64. The programs already installed
+      # look for that name when they update: the same files, under both names. Drop
+      # this step when those versions are gone.
+      - name: Keep the former names of the ARM builds
+        run: |
+          shopt -s nullglob
+          for f in "$RUNNER_TEMP"/artifacts/*/*-linux-arm64.tar.gz; do
+            cp -v "$f" "${f%arm64*}aarch64${f##*arm64}"
+          done
 
       - name: Create release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3  # v3.0.4

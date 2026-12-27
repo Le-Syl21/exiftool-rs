@@ -4,6 +4,11 @@ All notable changes to `exiftool-rs` are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- The Linux ARM archives of the releases are named `arm64`, like the macOS ones (`aarch64`
+  before). The next releases also carry them under their former names.
+
 ## [1.3.0] - 2026-12-26
 
 ### Changed
