@@ -557,7 +557,7 @@ impl App {
     }
 
     /// The Save button and Ctrl+S: write the pending edits to the file.
-    /// Returns whether it has them all.
+    /// Those ExifTool refuses stay pending. Returns whether there are none.
     fn save_edits(&mut self) -> bool {
         if self.pending_edits.is_empty() {
             return true;
@@ -576,10 +576,11 @@ impl App {
         match et.write_info(&path_str, &path_str) {
             Ok(saved) => {
                 let n = self.pending_edits.len();
-                self.pending_edits.clear();
+                let warnings = et.write_warnings();
+                let refused = if warnings.is_empty() || saved as usize >= n { Vec::new() } else { self.refused_edits(&path) };
                 self.previews.invalidate(&path);
                 self.load_current();
-                let warnings = et.write_warnings();
+                self.pending_edits = refused;
                 if warnings.is_empty() {
                     self.status = format!("{} {}", n, self.text("saved"));
                     self.flash_until = Some(std::time::Instant::now() + std::time::Duration::from_millis(1500));
@@ -592,7 +593,7 @@ impl App {
                 } else {
                     // (some may not be saved: ExifTool says which, and why)
                     self.status = format!("{} {} — {}", saved, self.text("saved"), warnings.join("; "));
-                    saved as usize >= n
+                    self.pending_edits.is_empty()
                 }
             }
             Err(e) => {
@@ -603,6 +604,18 @@ impl App {
                 false
             }
         }
+    }
+
+    /// The pending edits ExifTool refuses, after a save that took only some
+    /// of them: each is written again on its own. One the file has already
+    /// changes nothing; one that cannot be written is an error.
+    fn refused_edits(&self, path: &std::path::Path) -> Vec<(String, String)> {
+        let refused = |(tag, value): &&(String, String)| {
+            let mut et = ExifTool::with_options(Self::options(&self.lang));
+            et.set_new_value(tag, Some(value));
+            et.write_info(path, path).is_err()
+        };
+        self.pending_edits.iter().filter(refused).cloned().collect()
     }
 
     fn copy_all(&mut self, ctx: &egui::Context) {
@@ -2154,8 +2167,19 @@ mod tests {
         app.pending_edits = refused.clone();
         let tree = run(&mut app, &ctx, vec![key(egui::Key::End)]);
         run(&mut app, &ctx, vec![answer(&tree, "Save")]);
+        assert_eq!((app.current, app.pending_edits.clone()), (0, refused.clone()));
+        assert!(app.status.contains("Invalid date/time"), "{}", app.status);
+        // nor one it refuses in part: what is saved is no longer pending,
+        // the rest is, and is asked about again
+        app.pending_edits = vec![("Artist".to_string(), "y".to_string()), refused[0].clone()];
+        let tree = run(&mut app, &ctx, vec![key(egui::Key::End)]);
+        run(&mut app, &ctx, vec![answer(&tree, "Save")]);
         assert_eq!((app.current, app.pending_edits.clone()), (0, refused));
         assert!(app.status.contains("Invalid date/time"), "{}", app.status);
+        assert_eq!(shown(&app, "Artist").map(|s| s.1), Some("y".into()));
+        let tree = run(&mut app, &ctx, vec![key(egui::Key::End)]);
+        run(&mut app, &ctx, vec![answer(&tree, "Cancel")]);
+        assert_eq!(app.current, 0);
         // a file dropped on the window
         drop_on(&mut app, &ctx, &dir.join("b.jpg"));
         assert_eq!(app.current, 0);

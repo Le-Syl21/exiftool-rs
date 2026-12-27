@@ -367,7 +367,7 @@ on the window, is always among them, and the one shown.
 
 Before going to another file or closing the window, edits not saved are
 asked about (`unsaved.rs`). Saving keeps the original of the file
-(`Options::keep_original`).
+(`Options::keep_original`), and the edits ExifTool refuses stay pending.
 
 ## Differences with the root crate
 
