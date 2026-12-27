@@ -4,6 +4,12 @@ All notable changes to `exiftool-rs` are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- GUI only: the About window has a box to turn off the check for a newer version at startup
+  (ticked by default; `check_updates=no` in `gui.conf`), and a button to check now. In the
+  21 languages.
+
 ### Changed
 
 - The Linux ARM archives of the releases are named `arm64`, like the macOS ones (`aarch64`

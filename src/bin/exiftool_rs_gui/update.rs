@@ -1,5 +1,6 @@
 //! The updates, offered in the About window. A newer release is looked up
-//! once, when the window opens; it is never installed without a click.
+//! once, when the program starts, unless the user unticked it, and when the
+//! user asks; it is never installed without a click.
 
 use app_update::{Release, State, Updater};
 use eframe::egui::{self, RichText};
@@ -7,8 +8,9 @@ use eframe::egui::{self, RichText};
 use crate::theme::Palette;
 use crate::App;
 
-/// Starts looking for a newer release.
-pub fn start(ctx: &egui::Context) -> Updater {
+/// The updater, looking for a newer release at once if `check`; if not, it
+/// stays off the net until the user asks.
+pub fn start(ctx: &egui::Context, check: bool) -> Updater {
     // the files of the releases, as .github/workflows/ci.yml names them
     let arch = match std::env::consts::ARCH {
         "aarch64" => "arm64",
@@ -23,7 +25,9 @@ pub fn start(ctx: &egui::Context) -> Updater {
         .binary("exiftool-rs-gui");
     let ctx = ctx.clone();
     let updater = Updater::new(app, move || ctx.request_repaint());
-    updater.check();
+    if check {
+        updater.check();
+    }
     updater
 }
 
@@ -52,7 +56,9 @@ impl App {
         let Some(updater) = &self.updater else { return };
         let text = |key: &'static str, release: &Release| self.text(key).replace("{version}", &release.version);
         match updater.state() {
-            State::Idle | State::Checking => {
+            // not looked up at the start: "Check now" is there for it
+            State::Idle => {}
+            State::Checking => {
                 ui.label(self.text("update_checking"));
             }
             State::UpToDate => {
@@ -82,6 +88,22 @@ impl App {
                 ui.colored_label(ui.visuals().error_fg_color, format!("{} {error}", self.text("update_failed")));
                 self.offer(ui, updater, &release);
             }
+        }
+    }
+
+    /// Under the offer: look for a newer release now, and whether to do it at
+    /// each start.
+    pub fn update_choice(&mut self, ui: &mut egui::Ui) {
+        if let Some(updater) = &self.updater {
+            let may_check = matches!(updater.state(), State::Idle | State::UpToDate | State::CheckFailed(_));
+            if may_check && ui.button(self.text("update_now")).clicked() {
+                updater.check();
+            }
+        }
+        let mut check = self.check_updates;
+        if ui.checkbox(&mut check, self.text("update_at_start")).changed() {
+            self.check_updates = check;
+            self.save_settings();
         }
     }
 
