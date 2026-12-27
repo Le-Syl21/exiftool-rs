@@ -72,6 +72,7 @@ VOLATILE = re.compile(r"File (Access|Inode Change|Modification) Date/Time|File(A
 BIRTH = re.compile(r"File Creation Date/Time|FileCreateDate")
 # the ProcessingTime tag: there, but its value a timing
 PTIME = re.compile(r"(Processing ?Time\b[^0-9\n]*)[0-9][0-9.e+-]*")
+DIFF_SECOND = re.compile(r">\s+: ")
 TODAY = time.strftime("%Y:%m:%d")
 # a date of today (a file's own dates in a format that does not name the
 # tag: -s3, -csv, -l...)
@@ -163,7 +164,18 @@ def normalize(text, cwd, same_files=False):
     # where perl found the module a warning comes from: the port, which has
     # the modules inside, says "at Image/ExifTool/JXL.pm line N"
     text = text.replace(" at SRC/lib/Image/", " at Image/")
-    text = "".join(l for l in text.splitlines(True) if not VOLATILE.search(l) and (same_files or not BIRTH.search(l)))
+    kept, dropped = [], False
+    for l in text.splitlines(True):
+        if VOLATILE.search(l) or (not same_files and BIRTH.search(l)):
+            dropped = True
+            continue
+        # -diff shows the second file's value under the first's, without the
+        # tag's name: it goes with it. (The dates of two copies differ, and
+        # show, only when the clock moved on to the next second in between.)
+        if not (dropped and DIFF_SECOND.match(l)):
+            kept.append(l)
+        dropped = False
+    text = "".join(kept)
     text = PTIME.sub(r"\1N", text)
     return NOW.sub("TODAY", text)
 
