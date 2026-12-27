@@ -23,6 +23,9 @@ All notable changes to `exiftool-rs` are documented here.
   type the window did not know (JXL, 3FR, NRW, M4A, DOCX...), it was the first file of the folder,
   and the edits were saved in that one. A folder is gone through for all the pictures, videos and
   sounds ExifTool knows.
+- GUI only: edits not saved are no longer lost when going to another file or closing the window,
+  which asks first whether to save them. Saving keeps the original of the file beside it, as
+  `photo.jpg_original`.
 
 ## [1.3.0] - 2026-12-26
 

@@ -365,6 +365,10 @@ A folder is gone through for the pictures, videos and sounds ExifTool
 knows, PDF and EPS documents and metadata files. A file picked, or dropped
 on the window, is always among them, and the one shown.
 
+Before going to another file or closing the window, edits not saved are
+asked about (`unsaved.rs`). Saving keeps the original of the file
+(`Options::keep_original`).
+
 ## Differences with the root crate
 
 The root crate had its own readers and writers; the facade has ExifTool's.

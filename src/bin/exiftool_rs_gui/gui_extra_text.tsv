@@ -565,3 +565,45 @@ ja	date_format	日付は {format} の形式で入力してください
 ko	date_format	날짜를 {format} 형식으로 입력하세요
 zh	date_format	请按 {format} 格式输入日期
 zh_tw	date_format	請以 {format} 格式輸入日期
+en	leave_unsaved	Save the changes to {file}?
+fr	leave_unsaved	Enregistrer les modifications de {file} ?
+de	leave_unsaved	Änderungen an {file} speichern?
+es	leave_unsaved	¿Guardar los cambios de {file}?
+it	leave_unsaved	Salvare le modifiche a {file}?
+pt	leave_unsaved	Salvar as alterações de {file}?
+nl	leave_unsaved	Wijzigingen in {file} opslaan?
+pl	leave_unsaved	Zapisać zmiany w pliku {file}?
+cs	leave_unsaved	Uložit změny v souboru {file}?
+sk	leave_unsaved	Uložiť zmeny v súbore {file}?
+sv	leave_unsaved	Spara ändringarna i {file}?
+fi	leave_unsaved	Tallennetaanko tiedoston {file} muutokset?
+ru	leave_unsaved	Сохранить изменения в {file}?
+tr	leave_unsaved	{file} dosyasındaki değişiklikler kaydedilsin mi?
+ar	leave_unsaved	هل تريد حفظ التغييرات في {file}؟
+hi	leave_unsaved	{file} के बदलाव सहेजें?
+bn	leave_unsaved	{file}-এর পরিবর্তন সংরক্ষণ করবেন?
+ja	leave_unsaved	{file} への変更を保存しますか？
+ko	leave_unsaved	{file}의 변경 사항을 저장하시겠습니까?
+zh	leave_unsaved	保存对 {file} 的更改？
+zh_tw	leave_unsaved	儲存對 {file} 的變更？
+en	dont_save	Don't save
+fr	dont_save	Ne pas enregistrer
+de	dont_save	Nicht speichern
+es	dont_save	No guardar
+it	dont_save	Non salvare
+pt	dont_save	Não salvar
+nl	dont_save	Niet opslaan
+pl	dont_save	Nie zapisuj
+cs	dont_save	Neukládat
+sk	dont_save	Neukladať
+sv	dont_save	Spara inte
+fi	dont_save	Älä tallenna
+ru	dont_save	Не сохранять
+tr	dont_save	Kaydetme
+ar	dont_save	عدم الحفظ
+hi	dont_save	न सहेजें
+bn	dont_save	সংরক্ষণ করবেন না
+ja	dont_save	保存しない
+ko	dont_save	저장 안 함
+zh	dont_save	不保存
+zh_tw	dont_save	不儲存
