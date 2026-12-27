@@ -33,7 +33,8 @@ turns it on), `fast_scan` → `FastScan`, `requested_tags` → the tag list of
 `ExtractEmbedded`, `show_unknown` → `Unknown`, `process_compressed` →
 `Compress`, `geolocation` → `Geolocation`, `struct_output` → `Struct`,
 `use_mwg` → `Image::ExifTool::MWG::Load`, `lang` → `Lang` (reading and
-writing), `binary` → `Binary`; `fresh_interpreter` (see Threads) and
+writing), `binary` → `Binary`, `keep_original` → the application's
+`_original` files (see Writing); `fresh_interpreter` (see Threads) and
 `trim` (see Values) are the facade's own. Extraction always runs with
 `PrintConv` on: `print_conv` only chooses which of the two values
 `image_info` returns, as in the root crate.
@@ -107,6 +108,13 @@ memory first, and that of a larger one goes to the new file as ExifTool
 writes it, as in the exiftool application, so that no large file is held in
 memory. A destination ExifTool cannot write is refused as the exiftool
 application refuses `-o` ("Can't write MP3 files").
+
+The file replaced by a write in place is lost, as with
+`-overwrite_original`. With `Options::keep_original` it is renamed to
+`FILE_original` first, as the application does by default: an existing
+`FILE_original` is never replaced, a write that changes nothing (or only
+the file's own dates) makes none, and the file gets its name back if the
+new one cannot take it.
 
 It returns the number of requests that changed the file, judged by reading
 the result back with ExifTool, as the root crate does: a written tag must be

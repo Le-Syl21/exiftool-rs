@@ -89,6 +89,14 @@ pub struct Options {
     /// U+205F, U+2060, U+3000, U+FEFF...). Binary values are never touched.
     /// Off by default: values are ExifTool's, as `exiftool -j` gives them.
     pub trim: bool,
+    /// Keep the original of a file written in place: it is renamed to
+    /// `FILE_original` when the new file takes its place, as the exiftool
+    /// application does without `-overwrite_original` (its
+    /// `-restore_original` puts it back). One that is already there is kept
+    /// instead: it is the file as it was before its first write. A write
+    /// that changes nothing, or only the dates of the file itself, keeps
+    /// none. Off by default.
+    pub keep_original: bool,
 }
 
 impl Default for Options {
@@ -108,6 +116,7 @@ impl Default for Options {
             fresh_interpreter: false,
             binary: false,
             trim: false,
+            keep_original: false,
         }
     }
 }
@@ -416,7 +425,8 @@ impl ExifTool {
     /// If `dst_path` is the same as `src_path`, the file is modified in place.
     /// Either way the output goes to a new temporary file next to `dst_path`
     /// (with the permissions of the file it replaces), renamed over it once
-    /// complete, and removed if anything fails.
+    /// complete, and removed if anything fails. The file replaced in place
+    /// is lost, unless [`Options::keep_original`] is set.
     ///
     /// Returns the number of queued requests that changed the file, checked
     /// by reading the result back: a written tag must be there with a value
@@ -594,7 +604,11 @@ impl ExifTool {
                 return Ok(Ok(0));
             }
         }
-        temp.persist(dst_path)?;
+        if in_place && self.options.keep_original {
+            temp.persist_keeping_original(dst_path)?;
+        } else {
+            temp.persist(dst_path)?;
+        }
         Ok(Ok(if none_written(skipped) { 0 } else { applied }))
     }
 
@@ -1357,6 +1371,21 @@ impl TempFile {
             return Err(Error::Io(e));
         }
         Ok(())
+    }
+
+    /// Rename over `dst`, renamed first to `dst_original` unless there is
+    /// one already.
+    fn persist_keeping_original(self, dst: &Path) -> Result<()> {
+        let mut original = dst.as_os_str().to_owned();
+        original.push("_original");
+        if fs::symlink_metadata(&original).is_ok() {
+            return self.persist(dst);
+        }
+        fs::rename(dst, &original).map_err(Error::Io)?;
+        self.persist(dst).inspect_err(|_| {
+            // (the file is back, as it was)
+            let _ = fs::rename(&original, dst);
+        })
     }
 }
 

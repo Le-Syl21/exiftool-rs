@@ -4,6 +4,11 @@ All notable changes to `exiftool-rs` are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- API: with `Options::keep_original`, `write_info` in place keeps the file as it was before its
+  first write, as `FILE_original`, as the application does without `-overwrite_original`.
+
 ### Changed
 
 - The Linux ARM archives of the releases are named `arm64`, like the macOS ones (`aarch64`
