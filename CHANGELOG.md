@@ -2,7 +2,15 @@
 
 All notable changes to `exiftool-rs` are documented here.
 
-## [Unreleased]
+## [1.4.0] - 2026-12-27
+
+The two changes of the GUI are by Panke-ki (#73, #74).
+
+### Added
+
+- GUI only: the About window has a box to turn off the check for a newer version at startup
+  (ticked by default; `check_updates=no` in `gui.conf`), and a button to check now. In the
+  21 languages.
 
 ### Added
 
@@ -12,7 +20,12 @@ All notable changes to `exiftool-rs` are documented here.
 ### Changed
 
 - The Linux ARM archives of the releases are named `arm64`, like the macOS ones (`aarch64`
-  before). The next releases also carry them under their former names.
+  before). This release and the next ones also carry them under their former names.
+
+### Fixed
+
+- GUI: the links of the About window open in the browser, and copy and paste use the
+  system's clipboard (`eframe`'s `links` and `clipboard` features were not enabled).
 
 ### Fixed
 

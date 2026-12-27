@@ -94,7 +94,7 @@ fn main() {
         options,
         Box::new(move |cc| {
             let mut app = App::new(initial_path, forced_lang);
-            app.updater = Some(update::start(&cc.egui_ctx));
+            app.updater = Some(update::start(&cc.egui_ctx, app.check_updates));
             Ok(Box::new(app))
         }),
     );
@@ -165,6 +165,8 @@ struct App {
     show_about: bool,
     /// Looks for a newer release (none in the tests: they stay off the net)
     updater: Option<app_update::Updater>,
+    /// Look for it at each start (a setting)
+    check_updates: bool,
     /// The new version was started, once: this one closes
     restarted: bool,
     /// Pending edits: (tag_name, new_value)
@@ -296,6 +298,7 @@ impl App {
             icon_texture: None,
             show_about: false,
             updater: None,
+            check_updates: saved.check_updates.unwrap_or(true),
             restarted: false,
             pending_edits: Vec::new(),
             editing: None,
@@ -506,6 +509,7 @@ impl App {
         settings::Settings {
             theme: Some(self.theme.name().to_string()),
             lang: Some(self.lang.clone()),
+            check_updates: Some(self.check_updates),
         }
         .save();
     }
@@ -1380,6 +1384,7 @@ impl App {
                 ui.add_space(8.0);
                 ui.separator();
                 self.update_offer(ui, pal);
+                self.update_choice(ui);
                 ui.separator();
                 ui.label(
                     RichText::new("Sylvain (project creator) + Claude (implementation)")
@@ -1585,7 +1590,7 @@ mod tests {
         }
     }
 
-    const UPDATE_TEXT: &[&str] = &["update_checking", "update_none", "update_check_failed", "update_out", "update_install", "update_notes", "update_page", "update_downloading", "update_failed", "update_save_first"];
+    const UPDATE_TEXT: &[&str] = &["update_checking", "update_none", "update_check_failed", "update_out", "update_install", "update_notes", "update_page", "update_downloading", "update_failed", "update_save_first", "update_now", "update_at_start"];
 
     #[test]
     fn every_language_of_the_selector_has_its_strings() {
@@ -1874,6 +1879,26 @@ mod tests {
         run(&mut app, &ctx, vec![key(egui::Key::End)]);
         assert_eq!(app.current, 1);
         assert_eq!(app.window_title, "b.jpg — exiftool-rs");
+    }
+
+    #[test]
+    fn the_check_at_the_start_can_be_turned_off() {
+        let mut app = App::new(None, Some("en".to_string()));
+        assert!(app.check_updates);
+        let ctx = headless();
+        // as started with the box unticked: nothing is looked up
+        app.updater = Some(update::start(&ctx, false));
+        app.show_about = true;
+        let tree = run(&mut app, &ctx, Vec::new());
+        assert_eq!(app.updater.as_ref().unwrap().state(), app_update::State::Idle);
+        assert!(tree.iter().any(|n| n.role == accesskit::Role::Button && n.label == "Check now"));
+        let tick = tree.iter().find(|n| n.role == accesskit::Role::CheckBox).expect("the check box").clone();
+        assert_eq!(tick.name(&tree), "Check for updates at startup");
+        run(&mut app, &ctx, vec![click(&tick)]);
+        assert!(!app.check_updates);
+        run(&mut app, &ctx, vec![click(&tick)]);
+        assert!(app.check_updates);
+        assert_eq!(app.updater.as_ref().unwrap().state(), app_update::State::Idle);
     }
 
     /// Runs the window until the pictures it shows are read.

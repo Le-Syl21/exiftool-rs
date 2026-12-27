@@ -1,5 +1,5 @@
 //! The GUI's settings, kept between runs: the theme and the language picked
-//! in the toolbar, as `key=value` lines in `exiftool-rs/gui.conf` under the
+//! in the toolbar, the check for updates chosen in the About window, as `key=value` lines in `exiftool-rs/gui.conf` under the
 //! platform's configuration folder (`$EXIFTOOL_RS_GUI_CONFIG` names another
 //! file).
 
@@ -11,10 +11,16 @@ pub struct Settings {
     pub theme: Option<String>,
     /// A code of `i18n::AVAILABLE_LANGUAGES`
     pub lang: Option<String>,
+    /// Look for a newer release at each start (yes when not said)
+    pub check_updates: Option<bool>,
 }
 
 impl Settings {
     pub fn path() -> Option<PathBuf> {
+        // the tests neither read nor write the user's settings
+        if cfg!(test) {
+            return None;
+        }
         if let Some(p) = std::env::var_os("EXIFTOOL_RS_GUI_CONFIG") {
             return Some(PathBuf::from(p));
         }
@@ -40,6 +46,13 @@ impl Settings {
             match key.trim() {
                 "theme" => s.theme = Some(value),
                 "lang" => s.lang = Some(value),
+                "check_updates" => {
+                    s.check_updates = match value.as_str() {
+                        "yes" => Some(true),
+                        "no" => Some(false),
+                        _ => None,
+                    }
+                }
                 _ => {}
             }
         }
@@ -53,6 +66,9 @@ impl Settings {
         }
         if let Some(l) = &self.lang {
             out.push_str(&format!("lang={l}\n"));
+        }
+        if let Some(c) = self.check_updates {
+            out.push_str(&format!("check_updates={}\n", if c { "yes" } else { "no" }));
         }
         out
     }
@@ -81,8 +97,11 @@ mod tests {
 
     #[test]
     fn settings_round_trip() {
-        let s = Settings { theme: Some("light".into()), lang: Some("fr".into()) };
-        assert_eq!(Settings::parse(&s.to_text()), s);
-        assert_eq!(Settings::parse("junk\ntheme = dark\n"), Settings { theme: Some("dark".into()), lang: None });
+        for check_updates in [None, Some(true), Some(false)] {
+            let s = Settings { theme: Some("light".into()), lang: Some("fr".into()), check_updates };
+            assert_eq!(Settings::parse(&s.to_text()), s);
+        }
+        assert_eq!(Settings::parse("check_updates=maybe\n"), Settings::default());
+        assert_eq!(Settings::parse("junk\ntheme = dark\n"), Settings { theme: Some("dark".into()), lang: None, check_updates: None });
     }
 }
