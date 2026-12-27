@@ -93,6 +93,9 @@ pub enum Output {
     Stdout,
     Stderr,
     File(std::io::BufWriter<File>),
+    /// A new file in memory, for a native that takes its bytes back (a
+    /// write through the API): each print adds to them in place.
+    Memory(Cursor<Vec<u8>>),
     /// `open(FH, '>', \$buf)`
     Scalar(Cell),
     /// The update side of `Input::Rw`.
@@ -299,6 +302,7 @@ impl Interp {
                 true
             }
             Some(Output::File(f)) => f.write_all(data).is_ok(),
+            Some(Output::Memory(m)) => m.write_all(data).is_ok(),
             Some(Output::Scalar(c)) => {
                 let mut cur = c.borrow().to_bytes().to_vec();
                 cur.extend_from_slice(data);
@@ -463,6 +467,7 @@ pub(super) fn call(it: &mut Interp, name: &str, args: &[Expr], scope: &Rc<Scope>
                     (Some(Input::Memory(m)), _) => m.seek(target).is_ok(),
                     (Some(Input::Rw(f)), _) => f.seek(target).is_ok(),
                     (None, Some(Output::File(w))) => w.seek(target).is_ok(),
+                    (None, Some(Output::Memory(m))) => m.seek(target).is_ok(),
                     _ => false,
                 };
                 fh.eof = false;
@@ -481,6 +486,7 @@ pub(super) fn call(it: &mut Interp, name: &str, args: &[Expr], scope: &Rc<Scope>
                     (Some(Input::Memory(m)), _) => m.position() as i64,
                     (Some(Input::Rw(f)), _) => f.stream_position().map(|p| p as i64).unwrap_or(-1),
                     (None, Some(Output::File(w))) => w.stream_position().map(|p| p as i64).unwrap_or(-1),
+                    (None, Some(Output::Memory(m))) => m.position() as i64,
                     (None, Some(Output::Scalar(c))) => c.borrow().to_bytes().len() as i64,
                     _ => -1,
                 })

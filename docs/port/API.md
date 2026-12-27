@@ -102,8 +102,11 @@ works, and the `-lang` list does not show it.
 (created exclusively, under a name that keeps `dst`'s extension), gives it
 the permissions of the file it replaces, and renames it over `dst`; on any
 failure the temporary file is removed and `dst` is left as it was. In place
-(`src` = `dst`) is the same. A destination ExifTool cannot write is refused
-as the exiftool application refuses `-o` ("Can't write MP3 files").
+(`src` = `dst`) is the same. The output of a source up to 64 MB is made in
+memory first, and that of a larger one goes to the new file as ExifTool
+writes it, as in the exiftool application, so that no large file is held in
+memory. A destination ExifTool cannot write is refused as the exiftool
+application refuses `-o` ("Can't write MP3 files").
 
 It returns the number of requests that changed the file, judged by reading
 the result back with ExifTool, as the root crate does: a written tag must be
@@ -115,7 +118,8 @@ on a file whose Artist is `y` returns `Ok(0)`; with another request that
 changes something, only that one counts.
 
 When the write changes nothing, the call returns `Ok(0)`, and in place the
-file is not touched: no temporary file, no rename, the same modification
+file is not touched: no temporary file (up to 64 MB; that of a larger file
+is removed), no rename, the same modification
 time. That is when ExifTool's `WriteInfo` returns 2 ("1 image files
 unchanged": nothing written, as for a deletion of what is not there, when
 the exiftool application erases its temporary file), when ExifTool's

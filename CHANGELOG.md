@@ -9,6 +9,12 @@ All notable changes to `exiftool-rs` are documented here.
 - The Linux ARM archives of the releases are named `arm64`, like the macOS ones (`aarch64`
   before). The next releases also carry them under their former names.
 
+### Fixed
+
+- API, and the GUI's Save: the time `write_info` takes grows with the size of the file, no longer
+  with its square (a JPEG of 40 MB: 0.1 s, 9 s before). The output for a file over 64 MB goes to
+  the disk as ExifTool writes it, instead of being held in memory.
+
 ## [1.3.0] - 2026-12-26
 
 ### Changed
