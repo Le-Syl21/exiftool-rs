@@ -9,6 +9,11 @@ All notable changes to `exiftool-rs` are documented here.
 - The Linux ARM archives of the releases are named `arm64`, like the macOS ones (`aarch64`
   before). The next releases also carry them under their former names.
 
+### Fixed
+
+- GUI: the links of the About window open in the browser, and copy and paste use the
+  system's clipboard (`eframe`'s `links` and `clipboard` features were not enabled).
+
 ## [1.3.0] - 2026-12-26
 
 ### Changed
