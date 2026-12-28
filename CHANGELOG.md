@@ -2,6 +2,27 @@
 
 All notable changes to `exiftool-rs` are documented here.
 
+## [Unreleased]
+
+### Added
+
+- API: with `Options::keep_original`, `write_info` in place keeps the file as it was before its
+  first write, as `FILE_original`, as the application does without `-overwrite_original`.
+
+### Fixed
+
+- API, and the GUI's Save: the time `write_info` takes grows with the size of the file, no longer
+  with its square (a JPEG of 40 MB: 0.1 s, 9 s before). The output for a file over 64 MB goes to
+  the disk as ExifTool writes it, instead of being held in memory.
+- GUI only: the file opened, or dropped on the window, is the one shown and edited. For one of a
+  type the window did not know (JXL, 3FR, NRW, M4A, DOCX...), it was the first file of the folder,
+  and the edits were saved in that one. A folder is gone through for all the pictures, videos and
+  sounds ExifTool knows.
+- GUI only: edits not saved are no longer lost when going to another file or closing the window,
+  which asks first whether to save them. Saving keeps the original of the file beside it, as
+  `photo.jpg_original`. When ExifTool refuses some of the edits, those stay, to be corrected or
+  asked about; they were dropped with the saved ones.
+
 ## [1.4.0] - 2026-12-27
 
 The two changes of the GUI are by Panke-ki (#73, #74).

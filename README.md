@@ -147,7 +147,8 @@ exiftool-rs-gui -lang fr
 - View all metadata grouped by category
 - Double-click any writable tag to edit it
 - Copy all metadata to clipboard
-- Save edits back to the file
+- Save edits back to the file; as with ExifTool, its original stays beside it, as `photo.jpg_original`
+- Asks before going to another file, or closing the window, with edits not saved
 - Light, dark or system theme, kept in the settings
 - 23 languages supported (CJK, Arabic, Hindi, Bengali fonts included via [noto-fonts-dl](https://crates.io/crates/noto-fonts-dl))
 

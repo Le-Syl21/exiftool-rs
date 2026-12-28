@@ -2,10 +2,14 @@
 //! Image::ExifTool itself: each method calls the ExifTool method a Perl
 //! program would (see `docs/port/API.md`).
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fs;
+use std::io::{BufWriter, Cursor, Read, Write};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
+use crate::interp::eval::io::{FileHandle, Output};
 use crate::interp::Want;
 use crate::perl::Value as PV;
 
@@ -85,6 +89,14 @@ pub struct Options {
     /// U+205F, U+2060, U+3000, U+FEFF...). Binary values are never touched.
     /// Off by default: values are ExifTool's, as `exiftool -j` gives them.
     pub trim: bool,
+    /// Keep the original of a file written in place: it is renamed to
+    /// `FILE_original` when the new file takes its place, as the exiftool
+    /// application does without `-overwrite_original` (its
+    /// `-restore_original` puts it back). One that is already there is kept
+    /// instead: it is the file as it was before its first write. A write
+    /// that changes nothing, or only the dates of the file itself, keeps
+    /// none. Off by default.
+    pub keep_original: bool,
 }
 
 impl Default for Options {
@@ -104,6 +116,7 @@ impl Default for Options {
             fresh_interpreter: false,
             binary: false,
             trim: false,
+            keep_original: false,
         }
     }
 }
@@ -412,7 +425,8 @@ impl ExifTool {
     /// If `dst_path` is the same as `src_path`, the file is modified in place.
     /// Either way the output goes to a new temporary file next to `dst_path`
     /// (with the permissions of the file it replaces), renamed over it once
-    /// complete, and removed if anything fails.
+    /// complete, and removed if anything fails. The file replaced in place
+    /// is lost, unless [`Options::keep_original`] is set.
     ///
     /// Returns the number of queued requests that changed the file, checked
     /// by reading the result back: a written tag must be there with a value
@@ -424,9 +438,10 @@ impl ExifTool {
     /// when every value written is the one already there, which `WriteInfo`
     /// still reports as an update; for an extension, also a file with the
     /// same values), the call returns `Ok(0)`: in place, the file is left
-    /// alone (no temporary file, no rename, the same modification time); a
-    /// distinct `dst_path` gets the unchanged copy (ExifTool's "1 image
-    /// files copied").
+    /// alone (no rename, the same modification time, and no temporary file
+    /// for a file up to 64 MB: a larger one is written to it as ExifTool
+    /// goes, not held in memory); a distinct `dst_path` gets the unchanged
+    /// copy (ExifTool's "1 image files copied").
     ///
     /// When none of the queued requests can be written at all (a tag
     /// ExifTool does not define, a group the file cannot have), a distinct
@@ -493,6 +508,7 @@ impl ExifTool {
         let requests = self.requests.clone();
         let options = self.options.clone();
         let (src, dst) = (src_path.to_path_buf(), dst_path.to_path_buf());
+        let in_place = same_file(src_path, dst_path);
         let (rtn, output, warnings, error) = self.run(move |it| -> Result<_> {
             let ops: Vec<PV> = requests
                 .iter()
@@ -501,33 +517,48 @@ impl ExifTool {
                     Request::Copy { path, tags } => pv_array(vec![pv_str("copy"), pv_path(path), pv_array(tags.iter().map(|t| pv_str(t)).collect())]),
                 })
                 .collect();
-            let r = call(it, "Write", vec![pv_path(&src), pv_path(&dst), pv_array(ops), pv_array(options.write_options())], Want::Scalar)?;
+            let len = fs::metadata(&src).map_err(Error::Io)?.len();
+            let (output, temp) = if len <= MAX_IN_MEMORY {
+                // (with room for the metadata added)
+                (Output::Memory(Cursor::new(Vec::with_capacity(len as usize + 0x10000))), None)
+            } else {
+                let (temp, file) = TempFile::create(&dst)?;
+                (Output::File(BufWriter::new(file)), Some(temp))
+            };
+            let handle = Rc::new(RefCell::new(FileHandle { output: Some(output), ..Default::default() }));
+            let args = vec![pv_path(&src), pv_path(&dst), PV::Handle(handle.clone()), pv_array(ops), pv_array(options.write_options())];
+            let r = call(it, "Write", args, Want::Scalar)?;
             let f = engine::array(r.first().unwrap_or(&PV::Undef));
             let rtn = f.first().map(PV::to_i64).unwrap_or(0);
-            let output = match f.get(1) {
-                Some(PV::ScalarRef(s)) => s.borrow().to_bytes().to_vec(),
-                _ => Vec::new(),
+            let output = match (handle.take().output, temp) {
+                (Some(Output::File(file)), Some(temp)) => {
+                    // (closed here: it is read back by its name)
+                    let file = file.into_inner().map_err(|e| Error::Io(e.into_error()))?;
+                    if rtn == 1 || !in_place {
+                        file.sync_all().ok();
+                    }
+                    NewContent::File(temp)
+                }
+                (Some(Output::Memory(bytes)), _) => NewContent::Memory(bytes.into_inner()),
+                _ => return Err(Error::InvalidData("ExifTool closed the output file".into())),
             };
-            let warnings: Vec<String> = f.get(2).map(engine::array).unwrap_or_default().iter().map(engine::text).collect();
-            Ok((rtn, output, warnings, f.get(3).and_then(engine::opt_text)))
+            let warnings: Vec<String> = f.get(1).map(engine::array).unwrap_or_default().iter().map(engine::text).collect();
+            Ok((rtn, output, warnings, f.get(2).and_then(engine::opt_text)))
         })?;
         self.set_write_warnings(warnings);
         // Unchanged: ExifTool's WriteInfo returns 2 for a file it left as it
         // was (nothing written: a deletion of what is not there), and a
         // rewrite with the same bytes (the values already there, which
         // WriteInfo still reports as written) changes nothing either.
-        let same_bytes = |output: &[u8]| -> Result<bool> {
-            let len = fs::metadata(src_path).map_err(Error::Io)?.len();
-            Ok(len == output.len() as u64 && fs::read(src_path).map_err(Error::Io)? == output)
-        };
         let (output, unchanged, by_extension_edits) = if rtn != 0 {
-            let unchanged = rtn == 2 || same_bytes(&output)?;
+            let unchanged = rtn == 2 || output.is_in(src_path).map_err(Error::Io)?;
             (output, unchanged, None)
         } else if let Some((output, edits)) = self.write_by_extension(src_path, dst_path)? {
             // (ExifTool's warnings about these requests, "Sorry, ID3:Title
             // doesn't exist or isn't writable"..., do not hold)
             self.set_write_warnings(Vec::new());
-            let unchanged = same_bytes(&output)?;
+            let output = NewContent::Memory(output);
+            let unchanged = output.is_in(src_path).map_err(Error::Io)?;
             (output, unchanged, Some(edits))
         } else {
             let msg = error.unwrap_or_else(|| "ExifTool could not write the file".to_string());
@@ -547,22 +578,21 @@ impl ExifTool {
         // (the dates of the file itself are not in its content: write_info
         // sets and counts them)
         let requests: Vec<NewValue> = requests.into_iter().filter(|nv| !nv.is_file_date()).collect();
-        let in_place = same_file(src_path, dst_path);
         let none_written = |skipped: usize| !requests.is_empty() && skipped == requests.len();
         if unchanged {
             // Nothing is counted. In place, the file is left alone, as the
             // exiftool application leaves it ("1 image files unchanged": no
-            // temporary file, no rename), unless none of the requests could
-            // be written ("Nothing to do."); a new destination gets the
-            // unchanged copy ("1 image files copied").
+            // rename), unless none of the requests could be written
+            // ("Nothing to do."); a new destination gets the unchanged copy
+            // ("1 image files copied").
             if in_place {
                 let (_, skipped) = self.count_applied(src_path, src_path, &requests);
                 return Ok(if none_written(skipped) { Err(nothing_to_do(&requests)) } else { Ok(0) });
             }
-            TempFile::create(dst_path, &output)?.persist(dst_path)?;
+            output.into_temp(dst_path)?.persist(dst_path)?;
             return Ok(Ok(0));
         }
-        let temp = TempFile::create(dst_path, &output)?;
+        let temp = output.into_temp(dst_path)?;
         let (applied, skipped) = self.count_applied(src_path, temp.path(), &requests);
         if in_place {
             if none_written(skipped) {
@@ -574,7 +604,11 @@ impl ExifTool {
                 return Ok(Ok(0));
             }
         }
-        temp.persist(dst_path)?;
+        if in_place && self.options.keep_original {
+            temp.persist_keeping_original(dst_path)?;
+        } else {
+            temp.persist(dst_path)?;
+        }
         Ok(Ok(if none_written(skipped) { 0 } else { applied }))
     }
 
@@ -1232,6 +1266,61 @@ fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
+/// The size of the largest file whose new content is made in memory, so
+/// that a write that changes nothing leaves no trace on the disk. That of a
+/// larger one goes to the temporary file as ExifTool writes it, as the
+/// exiftool application does for every file.
+const MAX_IN_MEMORY: u64 = 64 << 20;
+
+/// The new content of a file, before it takes the place of the old one.
+enum NewContent {
+    Memory(Vec<u8>),
+    File(TempFile),
+}
+
+impl NewContent {
+    /// Is it what the file `path` holds already?
+    fn is_in(&self, path: &Path) -> std::io::Result<bool> {
+        match self {
+            NewContent::Memory(bytes) => Ok(fs::metadata(path)?.len() == bytes.len() as u64 && fs::read(path)? == *bytes),
+            NewContent::File(temp) => same_content(path, temp.path()),
+        }
+    }
+
+    /// The temporary file, next to `dst`, that holds it.
+    fn into_temp(self, dst: &Path) -> Result<TempFile> {
+        match self {
+            NewContent::Memory(bytes) => {
+                let (temp, mut file) = TempFile::create(dst)?;
+                file.write_all(&bytes).map_err(Error::Io)?;
+                file.sync_all().ok();
+                Ok(temp)
+            }
+            NewContent::File(temp) => Ok(temp),
+        }
+    }
+}
+
+/// Do two files hold the same bytes?
+fn same_content(a: &Path, b: &Path) -> std::io::Result<bool> {
+    let (mut a, mut b) = (fs::File::open(a)?, fs::File::open(b)?);
+    let mut left = a.metadata()?.len();
+    if left != b.metadata()?.len() {
+        return Ok(false);
+    }
+    let (mut x, mut y) = (vec![0; 1 << 16], vec![0; 1 << 16]);
+    while left > 0 {
+        let n = left.min(x.len() as u64) as usize;
+        a.read_exact(&mut x[..n])?;
+        b.read_exact(&mut y[..n])?;
+        if x[..n] != y[..n] {
+            return Ok(false);
+        }
+        left -= n as u64;
+    }
+    Ok(true)
+}
+
 /// The output of a write, in a new file next to its destination: created
 /// exclusively under a fresh name (that keeps the destination's extension,
 /// so that ExifTool can read it back), with the permissions of the file it
@@ -1241,8 +1330,8 @@ struct TempFile {
 }
 
 impl TempFile {
-    fn create(dst: &Path, bytes: &[u8]) -> Result<TempFile> {
-        use std::io::Write;
+    /// The file, and the handle that writes it.
+    fn create(dst: &Path) -> Result<(TempFile, fs::File)> {
         use std::sync::atomic::{AtomicU64, Ordering};
         static SEQ: AtomicU64 = AtomicU64::new(0);
         let dir = match dst.parent() {
@@ -1257,14 +1346,12 @@ impl TempFile {
             let seq = SEQ.fetch_add(1, Ordering::Relaxed);
             let path = dir.join(format!(".exiftool-{}-{seq}-{nanos:x}-{name}", std::process::id()));
             match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
-                Ok(mut file) => {
+                Ok(file) => {
                     let temp = TempFile { path: Some(path) };
                     if let Some(p) = replaced {
                         file.set_permissions(p).map_err(Error::Io)?;
                     }
-                    file.write_all(bytes).map_err(Error::Io)?;
-                    file.sync_all().ok();
-                    return Ok(temp);
+                    return Ok((temp, file));
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && attempt < 100 => attempt += 1,
                 Err(e) => return Err(Error::Io(e)),
@@ -1284,6 +1371,21 @@ impl TempFile {
             return Err(Error::Io(e));
         }
         Ok(())
+    }
+
+    /// Rename over `dst`, renamed first to `dst_original` unless there is
+    /// one already.
+    fn persist_keeping_original(self, dst: &Path) -> Result<()> {
+        let mut original = dst.as_os_str().to_owned();
+        original.push("_original");
+        if fs::symlink_metadata(&original).is_ok() {
+            return self.persist(dst);
+        }
+        fs::rename(dst, &original).map_err(Error::Io)?;
+        self.persist(dst).inspect_err(|_| {
+            // (the file is back, as it was)
+            let _ = fs::rename(&original, dst);
+        })
     }
 }
 

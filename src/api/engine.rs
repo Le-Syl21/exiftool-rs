@@ -624,10 +624,10 @@ SET:    foreach $set (@setList) {
     return \%rtnInfo;   # return information that we set
 }
 
-# Write SRC with the queued requests into memory, for DST.
-# Returns [ WriteInfo's result, \$output, [ warnings ], error ].
+# Write SRC with the queued requests to the handle OUT, for DST.
+# Returns [ WriteInfo's result, [ warnings ], error ].
 sub Write {
-    my ($src, $dst, $ops, $opts) = @_;
+    my ($src, $dst, $out, $ops, $opts) = @_;
     # the exiftool application's check of an output file name (-o)
     my $type = Image::ExifTool::GetFileType($dst);
     if ($type) {
@@ -637,12 +637,11 @@ sub Write {
                 $type = Image::ExifTool::GetFileExtension($dst);
                 $type = uc($dst) unless defined $type;
             }
-            return [ 0, undef, [ ], "Can't write $type files" ];
+            return [ 0, [ ], "Can't write $type files" ];
         }
     }
     my ($et, $warn) = Queue($ops, $opts);
-    my $out = '';
-    my $rtn = $et->WriteInfo($src, \$out);
+    my $rtn = $et->WriteInfo($src, $out);
     my $info = $et->GetInfo('Warning', 'Error');
     my $err;
     foreach my $key ($et->GetTagList($info)) {
@@ -652,7 +651,7 @@ sub Write {
             push @$warn, $$info{$key};
         }
     }
-    return [ $rtn, \$out, $warn, $err ];
+    return [ $rtn, $warn, $err ];
 }
 
 # Set the dates of FILE itself (FileModifyDate, FileCreateDate) from the

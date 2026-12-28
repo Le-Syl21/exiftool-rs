@@ -12,6 +12,9 @@
 //! (or Left / Right, Home / End when nothing has the focus) go through the
 //! files of the folder. The picture opens a larger preview (a click, or
 //! Enter): Left / Right go through the files there too, Escape closes it.
+//!
+//! Edits not saved are never lost without asking (unsaved.rs), and saving
+//! keeps the original of the file beside it, as `FILE_original`.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -28,6 +31,8 @@ mod preview;
 mod settings;
 #[cfg(feature = "gui")]
 mod theme;
+#[cfg(feature = "gui")]
+mod unsaved;
 #[cfg(feature = "gui")]
 mod update;
 
@@ -118,6 +123,9 @@ use preview::Picture;
 #[cfg(feature = "gui")]
 use theme::Palette;
 
+#[cfg(feature = "gui")]
+use unsaved::Leave;
+
 /// The mark before an editable value, and before a value edited and not
 /// saved yet (the color is not the only cue: color-blind users see the
 /// mark, screen readers say the state).
@@ -142,6 +150,9 @@ struct App {
     et: ExifTool,
     /// All files in current folder
     files: Vec<std::path::PathBuf>,
+    /// The extensions looked up so far: whether a folder's files that have
+    /// it are gone through
+    listed: std::collections::HashMap<String, bool>,
     /// Current file index
     current: usize,
     /// Extracted tags for current file
@@ -162,6 +173,10 @@ struct App {
     pending_edits: Vec<(String, String)>,
     /// Edit popup state
     editing: Option<EditState>,
+    /// Asks about the edits not saved, before going where they would be lost
+    leaving: Option<unsaved::Question>,
+    /// What had the focus before that question, to give it back
+    focus_back: Option<egui::Id>,
     /// Current language
     lang: String,
     /// Available languages
@@ -276,6 +291,7 @@ impl App {
             // tag descriptions and values in the language, by ExifTool
             et: ExifTool::with_options(Self::options(&lang)),
             files: Vec::new(),
+            listed: std::collections::HashMap::new(),
             current: 0,
             tags: Vec::new(),
             groups: Vec::new(),
@@ -286,6 +302,8 @@ impl App {
             restarted: false,
             pending_edits: Vec::new(),
             editing: None,
+            leaving: None,
+            focus_back: None,
             lang,
             languages: i18n::AVAILABLE_LANGUAGES.to_vec(),
             status: String::new(),
@@ -318,77 +336,32 @@ impl App {
     }
 
     fn open_file(&mut self, path: &std::path::Path) {
-        self.files = vec![path.to_path_buf()];
-        self.strip_at = None;
-        self.current = 0;
-        self.load_current();
+        self.show_files(vec![path.to_path_buf()], 0);
+    }
+
+    /// Opens a file picked, or dropped on the window, with the others of its
+    /// folder to go through. It is the one shown, and edited, whatever its
+    /// type: a file the folder is not gone through for is added to them.
+    fn open_in_folder(&mut self, path: &std::path::Path) {
+        let mut files = path.parent().map(|folder| self.files_of(folder)).unwrap_or_default();
+        let at = files.iter().position(|f| f == path).unwrap_or_else(|| {
+            let at = files.partition_point(|f| f.as_path() < path);
+            files.insert(at, path.to_path_buf());
+            at
+        });
+        self.show_files(files, at);
     }
 
     fn open_folder(&mut self, path: &std::path::Path) {
-        let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(path)
-            .into_iter()
-            .flatten()
-            .filter_map(|e| e.ok())
-            .map(|e| e.path())
-            .filter(|p| p.is_file())
-            .filter(|p| {
-                // Filter by supported extensions
-                if let Some(ext) = p.extension().and_then(|e| e.to_str()) {
-                    let ext_lower = ext.to_lowercase();
-                    matches!(
-                        ext_lower.as_str(),
-                        "jpg"
-                            | "jpeg"
-                            | "tif"
-                            | "tiff"
-                            | "png"
-                            | "gif"
-                            | "bmp"
-                            | "webp"
-                            | "cr2"
-                            | "cr3"
-                            | "crw"
-                            | "nef"
-                            | "dng"
-                            | "arw"
-                            | "orf"
-                            | "raf"
-                            | "rw2"
-                            | "pef"
-                            | "x3f"
-                            | "iiq"
-                            | "mrw"
-                            | "sr2"
-                            | "srf"
-                            | "mp4"
-                            | "mov"
-                            | "avi"
-                            | "mkv"
-                            | "mts"
-                            | "m2ts"
-                            | "mp3"
-                            | "flac"
-                            | "wav"
-                            | "ogg"
-                            | "aac"
-                            | "pdf"
-                            | "psd"
-                            | "heif"
-                            | "heic"
-                            | "avif"
-                            | "xmp"
-                            | "mie"
-                            | "exv"
-                    )
-                } else {
-                    false
-                }
-            })
-            .collect();
-        files.sort();
+        let files = self.files_of(path);
+        self.show_files(files, 0);
+    }
+
+    /// Shows a file among those to go through.
+    fn show_files(&mut self, files: Vec<std::path::PathBuf>, current: usize) {
         self.files = files;
         self.strip_at = None;
-        self.current = 0;
+        self.current = current;
         if !self.files.is_empty() {
             self.load_current();
         } else {
@@ -396,23 +369,52 @@ impl App {
         }
     }
 
-    /// Opens a file picked in the file dialog, with the other files of its
-    /// folder to go through.
-    fn pick_file(&mut self) {
-        if let Some(path) = rfd::FileDialog::new().pick_file() {
-            if let Some(parent) = path.parent() {
-                self.open_folder(parent);
-                if let Some(idx) = self.files.iter().position(|f| f == &path) {
-                    self.current = idx;
-                    self.load_current();
-                }
+    /// The files of a folder to go through, in order.
+    fn files_of(&mut self, folder: &std::path::Path) -> Vec<std::path::PathBuf> {
+        let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(folder)
+            .into_iter()
+            .flatten()
+            .filter_map(|e| e.ok())
+            .map(|e| e.path())
+            .filter(|p| p.is_file())
+            .filter(|p| p.extension().and_then(|e| e.to_str()).is_some_and(|ext| self.is_listed(ext)))
+            .collect();
+        files.sort();
+        files
+    }
+
+    /// Whether a folder's files with this extension are gone through: the
+    /// pictures, videos and sounds ExifTool knows, PDF and EPS documents,
+    /// and metadata files (XMP, MIE, EXV); not what it reads of the rest
+    /// (archives, texts, programs...).
+    fn is_listed(&mut self, ext: &str) -> bool {
+        use exiftool_rs::file_type::{detect_from_extension, FileType};
+        *self.listed.entry(ext.to_lowercase()).or_insert_with_key(|ext| {
+            let listed = |t: FileType| {
+                matches!(t.mime_type().split('/').next(), Some("image" | "video" | "audio"))
+                    // (of the type `application`)
+                    || matches!(t.code(), "PSD" | "EIP" | "MIFF" | "DICOM" | "MXF" | "RM" | "PDF" | "EPS" | "XMP" | "MIE" | "EXV")
+            };
+            let mut types = FileType::all().iter().copied().filter(|t| t.extensions().contains(&ext.as_str())).peekable();
+            if types.peek().is_some() {
+                types.any(listed)
+            } else {
+                // (ExifTool's own list has more, and takes an interpreter)
+                detect_from_extension(ext).is_some_and(listed)
             }
+        })
+    }
+
+    /// Opens a file picked in the file dialog.
+    fn pick_file(&mut self, ctx: &egui::Context) {
+        if let Some(path) = rfd::FileDialog::new().pick_file() {
+            self.leave(Leave::Open(path), ctx);
         }
     }
 
-    fn pick_folder(&mut self) {
+    fn pick_folder(&mut self, ctx: &egui::Context) {
         if let Some(path) = rfd::FileDialog::new().pick_folder() {
-            self.open_folder(&path);
+            self.leave(Leave::Open(path), ctx);
         }
     }
 
@@ -472,28 +474,24 @@ impl App {
         self.groups = groups;
     }
 
-    fn navigate(&mut self, delta: isize) {
-        if self.files.is_empty() {
-            return;
-        }
-        let new = self.current as isize + delta;
-        if new >= 0 && (new as usize) < self.files.len() {
-            self.current = new as usize;
-            self.load_current();
+    fn navigate(&mut self, delta: isize, ctx: &egui::Context) {
+        if let Some(index) = self.current.checked_add_signed(delta) {
+            self.go_to(index, ctx);
         }
     }
 
-    fn go_to(&mut self, index: usize) {
+    fn go_to(&mut self, index: usize, ctx: &egui::Context) {
         if index < self.files.len() && index != self.current {
-            self.current = index;
-            self.load_current();
+            self.leave(Leave::File(index), ctx);
         }
     }
 
-    /// The facade's options for a GUI language: ExifTool's `Lang`.
+    /// The facade's options for a GUI language: ExifTool's `Lang`. A file
+    /// saved has its original kept, as the application keeps it.
     fn options(lang: &str) -> Options {
         Options {
             lang: i18n::exiftool_lang(lang),
+            keep_original: true,
             ..Options::default()
         }
     }
@@ -559,12 +557,13 @@ impl App {
     }
 
     /// The Save button and Ctrl+S: write the pending edits to the file.
-    fn save_edits(&mut self) {
+    /// Those ExifTool refuses stay pending. Returns whether there are none.
+    fn save_edits(&mut self) -> bool {
         if self.pending_edits.is_empty() {
-            return;
+            return true;
         }
         let Some(path) = self.files.get(self.current) else {
-            return;
+            return false;
         };
         let path = path.clone();
         let path_str = path.to_string_lossy().to_string();
@@ -577,16 +576,24 @@ impl App {
         match et.write_info(&path_str, &path_str) {
             Ok(saved) => {
                 let n = self.pending_edits.len();
-                self.pending_edits.clear();
+                let warnings = et.write_warnings();
+                let refused = if warnings.is_empty() || saved as usize >= n { Vec::new() } else { self.refused_edits(&path) };
                 self.previews.invalidate(&path);
                 self.load_current();
-                let warnings = et.write_warnings();
+                self.pending_edits = refused;
                 if warnings.is_empty() {
                     self.status = format!("{} {}", n, self.text("saved"));
                     self.flash_until = Some(std::time::Instant::now() + std::time::Duration::from_millis(1500));
+                    // (where the file as it was is)
+                    let original = format!("{}_original", path.file_name().unwrap_or_default().to_string_lossy());
+                    if path.with_file_name(&original).exists() {
+                        self.status += &format!(" | {}: {}", self.text("original"), original);
+                    }
+                    true
                 } else {
                     // (some may not be saved: ExifTool says which, and why)
                     self.status = format!("{} {} — {}", saved, self.text("saved"), warnings.join("; "));
+                    self.pending_edits.is_empty()
                 }
             }
             Err(e) => {
@@ -594,8 +601,21 @@ impl App {
                 let warnings = et.write_warnings();
                 let reason = if warnings.is_empty() { e.to_string() } else { warnings.join("; ") };
                 self.status = format!("{}: {}", self.text("save_error"), reason);
+                false
             }
         }
+    }
+
+    /// The pending edits ExifTool refuses, after a save that took only some
+    /// of them: each is written again on its own. One the file has already
+    /// changes nothing; one that cannot be written is an error.
+    fn refused_edits(&self, path: &std::path::Path) -> Vec<(String, String)> {
+        let refused = |(tag, value): &&(String, String)| {
+            let mut et = ExifTool::with_options(Self::options(&self.lang));
+            et.set_new_value(tag, Some(value));
+            et.write_info(path, path).is_err()
+        };
+        self.pending_edits.iter().filter(refused).cloned().collect()
     }
 
     fn copy_all(&mut self, ctx: &egui::Context) {
@@ -624,7 +644,7 @@ impl App {
     /// The keyboard shortcuts that are not a widget's own.
     fn shortcuts(&mut self, ctx: &egui::Context) {
         use egui::{Key, KeyboardShortcut, Modifiers};
-        let dialog_open = self.editing.is_some() || self.show_about;
+        let dialog_open = self.editing.is_some() || self.show_about || self.leaving.is_some();
         // (in the preview the arrows are the files', whatever has the focus)
         let preview_open = self.show_preview;
         let nothing_focused = preview_open || ctx.memory(|m| m.focused()).is_none();
@@ -663,18 +683,18 @@ impl App {
             step = -step;
         }
         if step != 0 {
-            self.navigate(step);
+            self.navigate(step, ctx);
         }
         match jump {
-            Some(0) => self.go_to(0),
-            Some(_) => self.go_to(self.files.len().saturating_sub(1)),
+            Some(0) => self.go_to(0, ctx),
+            Some(_) => self.go_to(self.files.len().saturating_sub(1), ctx),
             None => {}
         }
         if save {
             self.save_edits();
         }
         if open {
-            self.pick_file();
+            self.pick_file(ctx);
         }
     }
 
@@ -705,14 +725,14 @@ impl App {
                 .on_hover_text(with_shortcut(self.text("tooltip_open"), Key::O))
                 .clicked()
             {
-                self.pick_file();
+                self.pick_file(&ctx);
             }
             if ui
                 .button(self.text("folder"))
                 .on_hover_text(self.text("tooltip_folder"))
                 .clicked()
             {
-                self.pick_folder();
+                self.pick_folder(&ctx);
             }
             ui.separator();
             if ui
@@ -859,7 +879,7 @@ impl App {
                 r.on_hover_text(name).on_disabled_hover_text(name).clicked()
             };
             if several && arrow(ui, prev_icon, self.current > 0, self.text("prev_file")) {
-                self.navigate(-1);
+                self.navigate(-1, ui.ctx());
             }
             let filename = self
                 .files
@@ -872,7 +892,7 @@ impl App {
                 ui.label(RichText::new(format!("{} / {}", self.current + 1, self.files.len())).color(pal.muted));
             }
             if several && arrow(ui, next_icon, self.current + 1 < self.files.len(), self.text("next_file")) {
-                self.navigate(1);
+                self.navigate(1, ui.ctx());
             }
         });
         // the legend of the marks (a word and a mark, not a color)
@@ -1070,7 +1090,7 @@ impl App {
             }
         });
         if let Some(i) = clicked {
-            self.go_to(i);
+            self.go_to(i, ui.ctx());
         }
         visible
     }
@@ -1320,15 +1340,25 @@ impl App {
             cancel = true;
         }
         if commit {
-            self.pending_edits.retain(|(n, _)| n != &edit.tag_name);
-            if edit.new_value != edit.original_value {
-                self.pending_edits.push((edit.tag_name.clone(), edit.new_value.clone()));
-            }
-        }
-        if commit || cancel {
+            self.confirm_edit();
+        } else if cancel {
             self.refocus = edit.return_focus;
             self.editing = None;
         }
+    }
+
+    /// The value typed in the edit dialog is one to save, and the dialog
+    /// closes; a date misread stays there. True when no dialog is left.
+    fn confirm_edit(&mut self) -> bool {
+        let Some(edit) = self.editing.take_if(|e| !misread_date(&e.original_value, &e.new_value)) else {
+            return self.editing.is_none();
+        };
+        self.refocus = edit.return_focus;
+        self.pending_edits.retain(|(n, _)| n != &edit.tag_name);
+        if edit.new_value != edit.original_value {
+            self.pending_edits.push((edit.tag_name, edit.new_value));
+        }
+        true
     }
 
     fn about_dialog(&mut self, ctx: &egui::Context, pal: &Palette) {
@@ -1416,18 +1446,7 @@ impl App {
         // Handle dropped files
         let dropped = ctx.input(|i| i.raw.dropped_files.first().map(|d| d.path().to_path_buf()));
         if let Some(path) = dropped {
-            if path.is_dir() {
-                self.open_folder(&path);
-            } else if let Some(parent) = path.parent() {
-                // Open the file's parent folder and navigate to it
-                self.open_folder(parent);
-                if let Some(idx) = self.files.iter().position(|f| f == &path) {
-                    self.current = idx;
-                    self.load_current();
-                }
-            } else {
-                self.open_file(&path);
-            }
+            self.leave(Leave::Open(path), &ctx);
         }
 
         self.shortcuts(&ctx);
@@ -1480,9 +1499,13 @@ impl App {
             }
         });
 
-        self.edit_dialog(&ctx, &pal);
+        // (the question takes the place of the dialog of an edit it is about)
+        if self.leaving.is_none() {
+            self.edit_dialog(&ctx, &pal);
+        }
         self.about_dialog(&ctx, &pal);
         self.preview_dialog(&ctx, &pal);
+        self.leave_dialog(&ctx);
 
         // the pictures this frame lacked: the current file's first
         let current = self.files.get(self.current).filter(|_| beside || self.show_preview).cloned();
@@ -1498,6 +1521,10 @@ impl App {
 
 #[cfg(feature = "gui")]
 impl eframe::App for App {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.before_closing(ctx);
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.show(ui);
     }
@@ -1581,7 +1608,7 @@ mod tests {
     #[test]
     fn every_language_of_the_selector_has_its_strings() {
         for (code, _) in i18n::AVAILABLE_LANGUAGES {
-            for key in ["open", "folder", "copy", "save", "about", "drop_start", "editable_hint", "read_only", "ok", "cancel", "date_format", "preview", "no_preview", "loading", "close"].iter().chain(UPDATE_TEXT) {
+            for key in ["open", "folder", "copy", "save", "about", "drop_start", "editable_hint", "read_only", "ok", "cancel", "date_format", "preview", "no_preview", "loading", "close", "leave_unsaved", "dont_save"].iter().chain(UPDATE_TEXT) {
                 let text = i18n::ui_text(code, key);
                 assert!(!text.is_empty() && text != *key, "{code} {key}");
             }
@@ -1974,7 +2001,7 @@ mod tests {
         let mut texts: Vec<String> = [EDITABLE_MARK, MODIFIED_MARK, "…", "◀", "▶", "✔", "—", "🌐", "⚙", "🌞", "🌙"].iter().map(|s| s.to_string()).collect();
         for (code, name) in i18n::AVAILABLE_LANGUAGES {
             texts.push(name.to_string());
-            for key in ["open", "folder", "copy", "save", "about", "editable_legend", "theme", "theme_system", "theme_light", "theme_dark", "language", "prev_file", "next_file", "new_value", "welcome", "pending", "date_format", "preview", "no_preview", "loading", "close"].iter().chain(UPDATE_TEXT) {
+            for key in ["open", "folder", "copy", "save", "about", "editable_legend", "theme", "theme_system", "theme_light", "theme_dark", "language", "prev_file", "next_file", "new_value", "welcome", "pending", "date_format", "preview", "no_preview", "loading", "close", "leave_unsaved", "dont_save"].iter().chain(UPDATE_TEXT) {
                 texts.push(i18n::ui_text(code, key).to_string());
             }
         }
@@ -1984,5 +2011,216 @@ mod tests {
             }
         }
         assert!(missing.is_empty(), "{missing:#?}");
+    }
+
+    /// A file as the system drops it on the window.
+    #[derive(Debug)]
+    struct Dropped(std::path::PathBuf);
+
+    impl egui::DroppedFile for Dropped {
+        fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+
+        fn bytes(&self) -> Result<Vec<u8>, String> {
+            std::fs::read(&self.0).map_err(|e| e.to_string())
+        }
+    }
+
+    /// One frame as eframe runs it, on more than the events `run` has.
+    /// Returns what the window is told to do.
+    fn frame(app: &mut App, ctx: &egui::Context, input: egui::RawInput) -> Vec<egui::ViewportCommand> {
+        let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(820.0, 760.0)));
+        let mut out = ctx.run_ui(egui::RawInput { screen_rect, ..input }, |ui| {
+            app.before_closing(ui.ctx());
+            app.show(ui);
+        });
+        out.textures_delta.clear();
+        out.viewport_output.remove(&egui::ViewportId::ROOT).map(|v| v.commands).unwrap_or_default()
+    }
+
+    fn drop_on(app: &mut App, ctx: &egui::Context, path: &std::path::Path) {
+        let dropped: egui::DroppedFileHandle = std::sync::Arc::new(Dropped(path.to_path_buf()));
+        frame(app, ctx, egui::RawInput { dropped_files: vec![dropped], ..Default::default() });
+    }
+
+    /// What eframe gives for the window's close button.
+    fn close_request(minimized: bool) -> egui::RawInput {
+        let mut input = egui::RawInput::default();
+        let window = input.viewports.entry(egui::ViewportId::ROOT).or_default();
+        window.minimized = Some(minimized);
+        window.events.push(egui::ViewportEvent::Close);
+        input
+    }
+
+    /// The window's close button: whether it closes.
+    fn closes(app: &mut App, ctx: &egui::Context) -> bool {
+        !frame(app, ctx, close_request(false)).contains(&egui::ViewportCommand::CancelClose)
+    }
+
+    /// A button of the question about the edits.
+    fn answer(tree: &[Node], label: &str) -> egui::Event {
+        assert!(tree.iter().any(|n| n.value == "Save the changes to a.jpg?"), "no question");
+        click(tree.iter().find(|n| n.role == accesskit::Role::Button && n.label == label).expect("the button"))
+    }
+
+    fn names(dir: &std::path::Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        names.sort();
+        names
+    }
+
+    fn artist() -> Vec<(String, String)> {
+        vec![("Artist".to_string(), "x".to_string())]
+    }
+
+    #[test]
+    fn the_file_chosen_is_the_one_shown_and_edited() {
+        let dir = two_files("gui_chosen");
+        std::fs::copy("tests/images/JXL2.jxl", dir.join("z.jxl")).unwrap();
+        // (a document: a folder is not gone through for these)
+        std::fs::copy("tests/images/OOXML.docx", dir.join("notes.docx")).unwrap();
+        let mut app = App::new(None, Some("en".to_string()));
+        let ctx = headless();
+        let listed = |app: &App| -> Vec<String> { app.files.iter().map(|f| f.file_name().unwrap().to_string_lossy().into_owned()).collect() };
+        // (dropped: a file picked in the dialog goes the same way)
+        for (chosen, among) in [("notes.docx", vec!["a.jpg", "b.jpg", "notes.docx", "z.jxl"]), ("b.jpg", vec!["a.jpg", "b.jpg", "z.jxl"]), ("z.jxl", vec!["a.jpg", "b.jpg", "z.jxl"])] {
+            drop_on(&mut app, &ctx, &dir.join(chosen));
+            assert_eq!(app.files[app.current], dir.join(chosen));
+            assert_eq!(shown(&app, "FileName").map(|s| s.1), Some(chosen.into()));
+            assert_eq!(listed(&app), among);
+        }
+        // the edits are its own
+        app.pending_edits = vec![("Artist".into(), "x".into())];
+        app.save_edits();
+        assert_eq!(shown(&app, "Artist").map(|s| s.1), Some("x".into()), "{}", app.status);
+        for other in ["a.jpg", "b.jpg"] {
+            assert!(std::fs::read(dir.join(other)).unwrap() == std::fs::read(CANON).unwrap(), "{other} was changed");
+        }
+    }
+
+    #[test]
+    fn a_folder_is_gone_through_for_its_pictures_videos_and_sounds() {
+        let dir = two_files("gui_folder_types");
+        let mut listed = vec!["a.jpg", "b.jpg", "c.jxl", "d.3FR", "e.nrw", "f.m4a", "g.insv", "h.thm", "i.psd", "j.mxf", "k.pdf", "l.xmp"];
+        for name in listed.iter().skip(2).chain(&["x.docx", "x.zip", "x.exe", "x.txt", "x.unknown", "x"]) {
+            std::fs::write(dir.join(name), "").unwrap();
+        }
+        let mut app = App::new(None, Some("en".to_string()));
+        app.open_folder(&dir);
+        listed.sort();
+        assert_eq!(app.files, listed.iter().map(|n| dir.join(n)).collect::<Vec<_>>());
+        assert_eq!(app.current, 0);
+    }
+
+    #[test]
+    fn going_to_another_file_asks_about_the_edits() {
+        let dir = two_files("gui_leave");
+        let original = std::fs::read(CANON).unwrap();
+        let unchanged = |name: &str| std::fs::read(dir.join(name)).unwrap() == original;
+        let mut app = App::new(Some(dir.to_string_lossy().into_owned()), Some("en".to_string()));
+        let ctx = headless();
+        run(&mut app, &ctx, Vec::new());
+        // cancelled: the file and its edits are still there, and what had
+        // the focus (the arrows are its own, but with Alt)
+        app.pending_edits = artist();
+        let tree = run(&mut app, &ctx, vec![key(egui::Key::Tab)]);
+        let focus = |ctx: &egui::Context| ctx.memory(|m| m.focused());
+        let focused = focus(&ctx);
+        assert!(focused.is_some());
+        let alt_right = egui::Event::Key { key: egui::Key::ArrowRight, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::ALT };
+        assert!(!tree.iter().any(|n| n.label == "Don't save"));
+        let tree = run(&mut app, &ctx, vec![alt_right]);
+        assert_eq!(app.current, 0);
+        run(&mut app, &ctx, vec![answer(&tree, "Cancel")]);
+        assert!(app.leaving.is_none());
+        assert_eq!(focus(&ctx), focused);
+        ctx.memory_mut(|m| m.surrender_focus(focused.unwrap()));
+        let tree = run(&mut app, &ctx, vec![key(egui::Key::End)]);
+        answer(&tree, "Cancel");
+        run(&mut app, &ctx, vec![key(egui::Key::Escape)]);
+        assert!(app.leaving.is_none());
+        assert_eq!((app.current, app.pending_edits.clone()), (0, artist()));
+        // not saved
+        let tree = run(&mut app, &ctx, vec![key(egui::Key::End)]);
+        run(&mut app, &ctx, vec![answer(&tree, "Don't save")]);
+        assert_eq!((app.current, app.pending_edits.len()), (1, 0));
+        assert!(unchanged("a.jpg"));
+        assert_eq!(names(&dir), ["a.jpg", "b.jpg"]);
+        // without edits nothing is asked
+        run(&mut app, &ctx, vec![key(egui::Key::Home)]);
+        assert_eq!(app.current, 0);
+        // saved, from a thumbnail: Enter, as the button has the focus
+        app.pending_edits = artist();
+        let tree = run(&mut app, &ctx, Vec::new());
+        let cell = tree.iter().find(|n| n.role == accesskit::Role::Button && n.label == "b.jpg").expect("b.jpg's thumbnail");
+        let tree = run(&mut app, &ctx, vec![click(cell)]);
+        answer(&tree, "Save");
+        run(&mut app, &ctx, vec![key(egui::Key::Enter)]);
+        assert_eq!((app.current, app.pending_edits.len()), (1, 0));
+        assert_eq!(names(&dir), ["a.jpg", "a.jpg_original", "b.jpg"]);
+        assert!(!unchanged("a.jpg") && unchanged("a.jpg_original") && unchanged("b.jpg"));
+        run(&mut app, &ctx, vec![key(egui::Key::Home)]);
+        assert_eq!(shown(&app, "Artist").map(|s| s.1), Some("x".into()));
+        // a save ExifTool refuses (a date without a time) goes nowhere
+        let refused = vec![("DateTimeOriginal".to_string(), "2020:01:02".to_string())];
+        app.pending_edits = refused.clone();
+        let tree = run(&mut app, &ctx, vec![key(egui::Key::End)]);
+        run(&mut app, &ctx, vec![answer(&tree, "Save")]);
+        assert_eq!((app.current, app.pending_edits.clone()), (0, refused.clone()));
+        assert!(app.status.contains("Invalid date/time"), "{}", app.status);
+        // nor one it refuses in part: what is saved is no longer pending,
+        // the rest is, and is asked about again
+        app.pending_edits = vec![("Artist".to_string(), "y".to_string()), refused[0].clone()];
+        let tree = run(&mut app, &ctx, vec![key(egui::Key::End)]);
+        run(&mut app, &ctx, vec![answer(&tree, "Save")]);
+        assert_eq!((app.current, app.pending_edits.clone()), (0, refused));
+        assert!(app.status.contains("Invalid date/time"), "{}", app.status);
+        assert_eq!(shown(&app, "Artist").map(|s| s.1), Some("y".into()));
+        let tree = run(&mut app, &ctx, vec![key(egui::Key::End)]);
+        run(&mut app, &ctx, vec![answer(&tree, "Cancel")]);
+        assert_eq!(app.current, 0);
+        // a file dropped on the window
+        drop_on(&mut app, &ctx, &dir.join("b.jpg"));
+        assert_eq!(app.current, 0);
+        let tree = run(&mut app, &ctx, Vec::new());
+        run(&mut app, &ctx, vec![answer(&tree, "Don't save")]);
+        assert_eq!(app.current, 1);
+    }
+
+    #[test]
+    fn closing_the_window_asks_about_the_edits() {
+        let dir = two_files("gui_close");
+        let mut app = App::new(Some(dir.to_string_lossy().into_owned()), Some("en".to_string()));
+        let ctx = headless();
+        let tree = run(&mut app, &ctx, Vec::new());
+        assert!(closes(&mut app, &ctx));
+        // the edit dialog, with nothing typed, then with a value not
+        // confirmed yet
+        let make = tree.iter().find(|n| n.label == "Make: Canon").expect("Make").clone();
+        run(&mut app, &ctx, vec![click(&make)]);
+        assert!(app.editing.is_some() && closes(&mut app, &ctx));
+        run(&mut app, &ctx, vec![egui::Event::Text("Kanon".into())]);
+        assert!(!closes(&mut app, &ctx));
+        let tree = run(&mut app, &ctx, Vec::new());
+        run(&mut app, &ctx, vec![answer(&tree, "Cancel")]);
+        // (the field has the focus again)
+        run(&mut app, &ctx, vec![egui::Event::Text("X".into())]);
+        assert_eq!(app.editing.as_ref().map(|e| e.new_value.as_str()), Some("KanonX"));
+        // saved with the other edits, then the window closes
+        assert!(!closes(&mut app, &ctx));
+        let tree = run(&mut app, &ctx, Vec::new());
+        let commands = frame(&mut app, &ctx, egui::RawInput { events: vec![answer(&tree, "Save")], ..Default::default() });
+        assert!(commands.contains(&egui::ViewportCommand::Close), "{commands:?}");
+        assert!(closes(&mut app, &ctx));
+        assert_eq!(shown(&app, "Make").map(|s| s.1), Some("KanonX".into()));
+        // a minimized window comes back to ask
+        app.pending_edits = artist();
+        let commands = ctx.run_logic(&close_request(true), |ctx| app.before_closing(ctx)).viewport_commands.remove(&egui::ViewportId::ROOT).unwrap_or_default();
+        assert!(commands.contains(&egui::ViewportCommand::CancelClose) && commands.contains(&egui::ViewportCommand::Minimized(false)), "{commands:?}");
+        let tree = run(&mut app, &ctx, Vec::new());
+        let commands = frame(&mut app, &ctx, egui::RawInput { events: vec![answer(&tree, "Don't save")], ..Default::default() });
+        assert!(commands.contains(&egui::ViewportCommand::Close), "{commands:?}");
+        assert!(closes(&mut app, &ctx));
     }
 }

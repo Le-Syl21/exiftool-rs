@@ -33,7 +33,8 @@ turns it on), `fast_scan` → `FastScan`, `requested_tags` → the tag list of
 `ExtractEmbedded`, `show_unknown` → `Unknown`, `process_compressed` →
 `Compress`, `geolocation` → `Geolocation`, `struct_output` → `Struct`,
 `use_mwg` → `Image::ExifTool::MWG::Load`, `lang` → `Lang` (reading and
-writing), `binary` → `Binary`; `fresh_interpreter` (see Threads) and
+writing), `binary` → `Binary`, `keep_original` → the application's
+`_original` files (see Writing); `fresh_interpreter` (see Threads) and
 `trim` (see Values) are the facade's own. Extraction always runs with
 `PrintConv` on: `print_conv` only chooses which of the two values
 `image_info` returns, as in the root crate.
@@ -102,8 +103,18 @@ works, and the `-lang` list does not show it.
 (created exclusively, under a name that keeps `dst`'s extension), gives it
 the permissions of the file it replaces, and renames it over `dst`; on any
 failure the temporary file is removed and `dst` is left as it was. In place
-(`src` = `dst`) is the same. A destination ExifTool cannot write is refused
-as the exiftool application refuses `-o` ("Can't write MP3 files").
+(`src` = `dst`) is the same. The output of a source up to 64 MB is made in
+memory first, and that of a larger one goes to the new file as ExifTool
+writes it, as in the exiftool application, so that no large file is held in
+memory. A destination ExifTool cannot write is refused as the exiftool
+application refuses `-o` ("Can't write MP3 files").
+
+The file replaced by a write in place is lost, as with
+`-overwrite_original`. With `Options::keep_original` it is renamed to
+`FILE_original` first, as the application does by default: an existing
+`FILE_original` is never replaced, a write that changes nothing (or only
+the file's own dates) makes none, and the file gets its name back if the
+new one cannot take it.
 
 It returns the number of requests that changed the file, judged by reading
 the result back with ExifTool, as the root crate does: a written tag must be
@@ -115,7 +126,8 @@ on a file whose Artist is `y` returns `Ok(0)`; with another request that
 changes something, only that one counts.
 
 When the write changes nothing, the call returns `Ok(0)`, and in place the
-file is not touched: no temporary file, no rename, the same modification
+file is not touched: no temporary file (up to 64 MB; that of a larger file
+is removed), no rename, the same modification
 time. That is when ExifTool's `WriteInfo` returns 2 ("1 image files
 unchanged": nothing written, as for a deletion of what is not there, when
 the exiftool application erases its temporary file), when ExifTool's
@@ -348,6 +360,14 @@ They are read on two threads, each with its `ExifTool` (`binary` and
 `duplicates` on): the file itself for the MIME types the `image` crate
 decodes, else the ThumbnailImage, PreviewImage, JpgFromRaw... ExifTool
 extracts, turned as Orientation says.
+
+A folder is gone through for the pictures, videos and sounds ExifTool
+knows, PDF and EPS documents and metadata files. A file picked, or dropped
+on the window, is always among them, and the one shown.
+
+Before going to another file or closing the window, edits not saved are
+asked about (`unsaved.rs`). Saving keeps the original of the file
+(`Options::keep_original`), and the edits ExifTool refuses stay pending.
 
 ## Differences with the root crate
 
