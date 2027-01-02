@@ -361,6 +361,10 @@ Condition 19
 $$self{AFType} == 3
 Condition 29
 $$self{AudioFormat} ne "mp4s"
+Condition 35
+$$self{AudioSampleDescVersion} != 2
+Condition 35
+$$self{AudioSampleDescVersion} == 2
 Condition 60
 $$self{AutoCapturedFrame} and $$self{AutoCapturedFrame} ne 0
 Condition 28
@@ -549,6 +553,8 @@ Condition 22
 $$self{DepthMapTagPos}
 Condition 27
 $$self{FILE_TYPE} eq "JPEG"
+Condition 50
+$$self{FILE_TYPE} ne "MOV" || $$self{AFImageWidth}
 Condition 27
 $$self{FILE_TYPE} ne "TIFF"
 Condition 19
@@ -655,12 +661,18 @@ Condition 32
 $$self{FlashControlMode} >= 0x06
 Condition 29
 $$self{FlashControlMode} >= 3
+Condition 34
+$$self{FlashGroupAControlMode} > 0
 Condition 38
 $$self{FlashGroupAControlMode} >= 0x06
+Condition 34
+$$self{FlashGroupBControlMode} > 0
 Condition 38
 $$self{FlashGroupBControlMode} >= 0x06
 Condition 38
 $$self{FlashGroupBControlMode} >= 0x60
+Condition 34
+$$self{FlashGroupCControlMode} > 0
 Condition 38
 $$self{FlashGroupCControlMode} >= 0x06
 Condition 41
@@ -745,10 +757,12 @@ Condition 63
 $$self{LayoutFlags} == 1 and $$self{NumChannelDescriptions} > 7
 Condition 17
 $$self{LeicaLEIC}
+Condition 21
+$$self{LensColorCorr}
 Condition 38
 $$self{LensID} and $$self{LensID} != 0
-Condition 72
-$$self{LensID} and $$self{LensID} != 0 and $$self{FocusMode} ne "Manual"
+Condition 74
+$$self{LensID} and $$self{LensID} != 0 and $$self{FocusMode} !~ /^manual/i
 Condition 22
 $$self{LensMount} != 0
 Condition 22
@@ -1531,8 +1545,12 @@ Condition 24
 $$self{Model} ne "E8700"
 Condition 22
 $$self{Model} ne "K-5"
-Condition 23
-$$self{MovieType}  != 1
+Condition 22
+$$self{MovieType} == 2
+Condition 22
+$$self{MovieType} == 3
+Condition 22
+$$self{MovieType} == 4
 Condition 33
 $$self{MultipleExposureMode} != 0
 Condition 16
@@ -1593,6 +1611,10 @@ Condition 26
 $$self{PhaseDetectAF} == 6
 Condition 33
 $$self{PhotoshopFormat} == 0x0101
+Condition 39
+$$self{PictureControlVersion} ge "0310"
+Condition 39
+$$self{PictureControlVersion} lt "0310"
 Condition 30
 $$self{PixelShiftShooting} > 0
 Condition 60
@@ -1717,6 +1739,8 @@ Condition 68
 $$self{ZebraPatternToneRange} and $$self{ZebraPatternToneRange} == 1
 Condition 68
 $$self{ZebraPatternToneRange} and $$self{ZebraPatternToneRange} == 2
+Condition 27
+$$valPt !~ /^....\0\0\0\0/s
 Condition 16
 $$valPt !~ /^\0/
 Condition 22
@@ -1927,6 +1951,8 @@ Condition 18
 $$valPt =~ /^0805/
 Condition 18
 $$valPt =~ /^0806/
+Condition 18
+$$valPt =~ /^0809/
 Condition 26
 $$valPt =~ /^080[0123478]/
 Condition 22
@@ -2712,6 +2738,8 @@ $varSize += 1 if $$self{NewLensData}
 Hook 113
 $varSize += 2 if $$self{Model} =~ /^NIKON Z 8/ and $$self{FirmwareVersion} and $$self{FirmwareVersion} ge "03.00"
 Hook 79
+$varSize += 4 if $$self{FirmwareVersion} and $$self{FirmwareVersion} ge "01.10"
+Hook 79
 $varSize += 4 if $$self{FirmwareVersion} and $$self{FirmwareVersion} ge "02.10"
 Hook 79
 $varSize += 4 if $$self{FirmwareVersion} and $$self{FirmwareVersion} ge "03.00"
@@ -3371,11 +3399,10 @@ PrintConv 111
             return 'Full' if $val > 0.99;
             Image::ExifTool::Exif::PrintExposureTime($val);
         
-PrintConv 479
+PrintConv 197
 
             return 'Off' if $val == 0 ;
             my $i = sprintf("Frame %.0f of %.0f",$val, $$self{FocusShiftNumberShots}); # something like Frame 1 of 100"
-            if ($$self{PixelShiftActive} and $$self{PixelShiftActive} eq 1) {$i = sprintf("Frame %.0f",$val);}   #for the Z8 fw3 with PixelShift Enabled, the frame count is correct, but the frame total needs to be multiplied by the number of PixelShift frames (which I cannot find)
             return "On: $i"
         
 PrintConv 637
@@ -3696,6 +3723,8 @@ PrintConv 15
 "Strength $val"
 PrintConv 12
 "Track $val"
+PrintConv 25
+"User preset " . ($val+1)
 PrintConv 13
 "Violet $val"
 PrintConv 13
@@ -3899,6 +3928,8 @@ PrintConv 19
 $val ? $val : "Off"
 PrintConv 28
 $val ? $val : "Use BitDepth"
+PrintConv 31
+$val ? $val/1000 . " s" : "Off"
 PrintConv 50
 $val ? ($val >= 65500 ? "inf" : "$val mm") : "n/a"
 PrintConv 49
@@ -4206,9 +4237,13 @@ sprintf("%.1f C", $val)
 PrintConv 22
 sprintf("%.1f C",$val)
 PrintConv 25
+sprintf("%.1f MB/s",$val)
+PrintConv 25
 sprintf("%.1f deg", $val)
 PrintConv 30
 sprintf("%.1f deg", $val/1000)
+PrintConv 24
+sprintf("%.1f deg",$val)
 PrintConv 24
 sprintf("%.1f kPa",$val)
 PrintConv 26
@@ -4632,10 +4667,14 @@ PrintConvInv 44
 $val =~ /^\w{4}$/ ? unpack("N", $val) : $val
 PrintConvInv 26
 $val =~ /auto/i ? 0 : $val
+PrintConvInv 27
+$val =~ s( ?MB/s$)()i; $val
 PrintConvInv 40
 $val =~ s/ - / /; $val =~ s/ ?m$//; $val
 PrintConvInv 28
 $val =~ s/ .*//; $val * 1e-6
+PrintConvInv 22
+$val =~ s/ ?C$//; $val
 PrintConvInv 23
 $val =~ s/ ?K$//i; $val
 PrintConvInv 47
@@ -4648,6 +4687,8 @@ PrintConvInv 21
 $val =~ s/ mm//; $val
 PrintConvInv 17
 $val =~ s/\s*V$//
+PrintConvInv 23
+$val =~ s/\s*V$//; $val
 PrintConvInv 22
 $val =~ s/^.* //; $val
 PrintConvInv 21
@@ -5441,6 +5482,11 @@ RawConv 105
             require Image::ExifTool::XMP;
             Image::ExifTool::XMP::DecodeBase64($val);
         
+RawConv 135
+
+            return $val if length $val < 7;
+            return sprintf('%.4d:%.2d:%.2d %.2d:%.2d:%.2d', unpack('nC5', $val));
+        
 RawConv 313
 
             return $val[0] if defined $val[0] and $val[0] !~ /^ *$/;
@@ -5667,6 +5713,8 @@ RawConv 29
 $$self{AFInfo2Version} = $val
 RawConv 21
 $$self{AFType} = $val
+RawConv 44
+$$self{AudioSampleDescVersion} = $val; undef
 RawConv 32
 $$self{AutoCapturedFrame} = $val
 RawConv 84
@@ -5739,6 +5787,8 @@ RawConv 33
 $$self{ExtendedHeaderSize} = $val
 RawConv 33
 $$self{ExtendedHeaderType} = $val
+RawConv 60
+$$self{FILE_TYPE} ne "MOV" || $val =~ /[^\0]/ ? $val : undef
 RawConv 32
 $$self{FTPHostLen} = $val; undef
 RawConv 36
@@ -5937,6 +5987,8 @@ RawConv 25
 $$self{LeftMargin} = $val
 RawConv 41
 $$self{LeicaLEIC} = 1;$$self{Make} = $val
+RawConv 28
+$$self{LensColorCorr} = $val
 RawConv 21
 $$self{LensID} = $val
 RawConv 24
@@ -6041,8 +6093,8 @@ RawConv 28
 $$self{PhaseDetectAF} = $val
 RawConv 30
 $$self{PhotoshopFormat} = $val
-RawConv 31
-$$self{PixelShiftActive} = $val
+RawConv 36
+$$self{PictureControlVersion} = $val
 RawConv 33
 $$self{PixelShiftShooting} = $val
 RawConv 32
@@ -6257,6 +6309,8 @@ RawConv 31
 $val =~ /^-?\d+/ ? $val : undef
 RawConv 37
 $val =~ /^.{4}(.)$/ ? ord($1) : undef
+RawConv 30
+$val =~ /^0 0 / ? undef : $val
 RawConv 28
 $val =~ /^\0/ ? undef : $val
 RawConv 35
@@ -6353,6 +6407,8 @@ RawConv 39
 $val[0] ? $val[1] * 8 / $val[0] : undef
 RawConv 22
 $val[1] ? $val : undef
+RawConv 44
+($$self{AFImageWidth} = $val) ? $val : undef
 RawConv 45
 ($$self{FocusDistanceUpper2} = $val) || undef
 RawConv 44
@@ -6373,6 +6429,8 @@ RawConv 41
 ($val =~ s/^0 // and $val) ? $val : undef
 RawConv 84
 ($val > -1000 and ($val or $$self{Model}=~/(EOS|PowerShot|IXUS|IXY)/))? $val : undef
+RawConv 38
+($val and $val != 0xff) ? $val : undef
 RawConv 37
 ($val and $val != 255) ? $val : undef
 RawConv 42
@@ -7804,6 +7862,8 @@ ValueConv 6
 $val+1
 ValueConv 7
 $val/10
+ValueConv 8
+$val/100
 ValueConv 9
 $val/1000
 ValueConv 9
@@ -7936,6 +7996,8 @@ ValueConv 14
 ($val - 1) * 3
 ValueConv 17
 ($val - 128) / 24
+ValueConv 16
+($val - 128) / 4
 ValueConv 17
 ($val - 32) / 1.8
 ValueConv 16
@@ -8044,6 +8106,8 @@ ValueConv 16
 100 * $val / 255
 ValueConv 21
 100 * 2 ** ($val - 5)
+ValueConv 26
+100 * 2 ** (($val-120)/24)
 ValueConv 24
 100 * 2**(16 - $val/256)
 ValueConv 27
@@ -8070,6 +8134,8 @@ ValueConv 18
 2 ** ($val / 2000)
 ValueConv 17
 2 ** ($val / 512)
+ValueConv 14
+2 ** ($val/48)
 ValueConv 24
 2 ** (($val-48)/8) * 100
 ValueConv 18
@@ -8088,6 +8154,8 @@ ValueConv 12
 2 ** (-$val)
 ValueConv 14
 2 ** (-$val-2)
+ValueConv 15
+2 ** (-$val/24)
 ValueConv 14
 2 ** (-$val/3)
 ValueConv 14
@@ -8130,6 +8198,8 @@ ValueConv 18
 84 - 3 * $val / 26
 ValueConv 41
 ConvertUnixTime($val + 10957 * 24 * 3600)
+ValueConv 33
+ConvertUnixTime($val + 946684800)
 ValueConv 53
 ConvertUnixTime($val - ((66 * 365 + 17) * 24 * 3600))
 ValueConv 34
@@ -8310,6 +8380,8 @@ ValueConv 35
 int($$self{AFAreaYPosition} / 292 )
 ValueConv 67
 int(100*exp(Image::ExifTool::Pentax::PentaxEv($val-32)*log(2))+0.5)
+ValueConv 45
+join " ", map { $_ / 0x8000 } split " ", $val
 ValueConv 26
 join " ", split "\0", $val
 ValueConv 38
@@ -9034,6 +9106,8 @@ ValueConvInv 12
 $val * 32768
 ValueConvInv 11
 $val * 3600
+ValueConvInv 14
+$val * 4 + 128
 ValueConvInv 8
 $val * 6
 ValueConvInv 8
@@ -9326,6 +9400,8 @@ ValueConvInv 17
 GetUnixTime($val)
 ValueConvInv 37
 GetUnixTime($val) - 10957 * 24 * 3600
+ValueConvInv 29
+GetUnixTime($val) - 946684800
 ValueConvInv 19
 GetUnixTime($val,1)
 ValueConvInv 41
@@ -9412,6 +9488,8 @@ ValueConvInv 14
 int($val * 10)
 ValueConvInv 21
 int($val * 100 + 0.5)
+ValueConvInv 22
+int($val * 1000 + 0.5)
 ValueConvInv 29
 int($val * 1000 / 25.4 + 0.5)
 ValueConvInv 21
@@ -9462,6 +9540,8 @@ ValueConvInv 55
 int(Image::ExifTool::Canon::CanonEvInv($val) / 4 + 0.5)
 ValueConvInv 26
 int(log($val)*2400) + 0.5)
+ValueConvInv 56
+join " ", map { int($_ * 0x8000 + 0.5) } split " ", $val
 ValueConvInv 35
 join(" ", reverse split(" ", $val))
 ValueConvInv 65
