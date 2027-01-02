@@ -1,6 +1,6 @@
 # Porting the exiftool application
 
-The `exiftool` script of ExifTool 13.71 (`../exiftool/exiftool`, 5094 lines
+The `exiftool` script of ExifTool 13.72 (`../exiftool/exiftool`, 5097 lines
 before `__END__`) is ported to Rust in `src/cli/`, with the method of
 PORTING.md: faithful, sub by sub, judged at every step against Perl.
 
@@ -119,17 +119,23 @@ needs a Perl module the host's Perl lacks, are told apart by their kind:
 Each case runs in a directory with, besides `images/` (a copy of
 t/images), `more/`: the files of `scripts/cli_fixtures`, made by hand for
 what t/images has no example of (Photoshop notes, a PE file with a REPRO
-entry, the lens correction curves of a Canon EOS R6), and
+entry, the lens correction curves of a Canon EOS R6; for 13.72, ELF and
+PE files with UAPI.8 package notes, PLIST and XMP files with names that
+are special keys of the tag tables, a PLIST of more than 1000000 objects,
+a MOV file with Keys IDs outside `com.apple.quicktime`, `-csv` and
+`-json` databases with SymLink and HardLink columns, a HEIC file with a
+damaged EXIF item, a JPEG whose OtherImageStart is outside the file, a
+JXL file whose jbrd box lost its end marker), and
 `Hasselblad.3fr` (ExifTool.tif by another name); and `loop/`, a directory
 that contains itself through a link, with a link to no file.
 
 ### `-ver -v`
 
-`-ver` alone prints `13.71` as Perl does (scripts read it); with `-v` the
+`-ver` alone prints `13.72` as Perl does (scripts read it); with `-v` the
 lines that describe perl and its optional modules are the port's own:
 
 ```
-exiftool-rs version 1.0.0 (port of ExifTool 13.71)
+exiftool-rs version 1.0.0 (port of ExifTool 13.72)
 Rust version 1.99.1 (x86_64-unknown-linux-gnu)
 Platform: linux
 Included libraries:

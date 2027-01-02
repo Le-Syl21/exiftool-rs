@@ -1,6 +1,6 @@
 # Moving the port to a new ExifTool release
 
-The port follows one ExifTool release (`EXIFTOOL_VERSION`, today 13.71).
+The port follows one ExifTool release (`EXIFTOOL_VERSION`, today 13.72).
 Most of a release comes with the regenerated dumps: the tables and their
 Perl strings, the anonymous subs of the tables, the module-level data, the
 Lang modules. What does not is the code: every named sub of ExifTool and
@@ -73,14 +73,21 @@ perl scripts/dump_code_strings.pl NEW/lib > tests/data/code_strings.txt  # the t
 (each under `prlimit --as=4000000000 -- timeout 3000`.) The dumps of
 unchanged modules come out byte for byte the same, except `ID3.pld`,
 which holds two hash addresses (`HASH(0x...)`) that change on every run:
-keep its old version unless ID3.pm changed.
+keep its old version unless ID3.pm changed. `Geolocation.pld` differs too
+when NEW is at another path: it holds the path of the database it was
+dumped with (`$dbInfo`, which the port sets again when it reads the
+database): keep its old version unless Geolocation.pm or Geolocation.dat
+changed.
 
 `remap_lines.py` moves the `pl::at(N)` lines (and those of the few local
 helpers that pass a line to it) through the diff of each Perl file, so
 that perl's message locations stay right. Run it before editing the
 natives (it reads OLD's subs to know which file a line belongs to). It
 lists the lines whose statement the release changed: set those by hand
-while porting that change.
+while porting that change. It does not see a Perl line written in a
+string (`grep -rn '\.p[ml] line [0-9]' src`: one today, in
+src/modules/jxl.rs, the line of Process_jbrd's call of BrotliUncompress):
+move those by hand.
 
 Commit the regenerated data on its own.
 
@@ -459,3 +466,83 @@ Judges against the 13.71 release:
 - not run: rawsamples and the parity report. No real 3FR file and no photo
   of a Canon R camera with lens correction curves were at hand: these two
   were judged on made files.
+
+## 13.71 to 13.72 (2027-01-02, ExifTool tag 13.72)
+
+One release. `upgrade_diff.py` found 22 subs changed or added, all ported:
+
+| Perl | Sub | Change |
+|---|---|---|
+| exiftool | GetImageInfo | `TRUST_PIPE` is deleted before each file |
+| exiftool | SetImageInfo | a `-csv` or `-json` database sets neither SymLink nor HardLink (`%dangerous`, on the tag name alone: with SourceFile, FileName and Directory) |
+| ExifTool.pm | Error | not demoted to a warning with the `StrictWrite` option; a demoted error is remembered (`ErrorWasDemoted`) |
+| ExifTool.pm | MakeDescription | a capital on each word after the first |
+| BuildTagLookup.pm | WriteTagLookup | hardlink and symlink among the names that must not be duplicated |
+| EXE.pm | ProcessELF (new) | the ELF header (read by ProcessEXE before), then the section headers, for the UAPI.8 notes of `.note.package` (owner `FDO`, type 0xcafe1a7e), github #557 |
+| EXE.pm | ProcessUAPI8 (new) | the JSON of a note, through ProcessJSON; "UAPI.8 JSON format error" |
+| EXE.pm | ProcessEXE | calls ProcessELF; "Error processing ELF metadata" |
+| EXE.pm | ProcessPEDict | the `.pkgnote` section of a PE file |
+| Geotag.pm | LoadTrackLog | a comment |
+| JXL.pm | GetBits, SetBits | shift by a positive count only (Perl before 5.24) |
+| JXL.pm | Process_jbrd | stops at a bitstream error (github #574); the component IDs skipped in one SkipBits |
+| PLIST.pm | FoundTag | a key named as a special key of the tag tables (`%specialTags`) is not looked up in the table |
+| PLIST.pm | ExtractObject, ProcessBinaryPLIST | "Too many objects in PLIST" above 1000000 (`NumObjects`) |
+| QuickTime.pm | ProcessKeys | only `com.apple.quicktime.` is removed from a Keys ID (`com.` before); `Com` removed from the name made for an unknown one |
+| WriteExif.pl | WriteExif | "Error reading OtherImageStart data" is minor in a JPEG (github #579) |
+| Writer.pl | SetNewValue | `WrProtect` option, set too by a wildcard in the tag name: a `WriteOnly` tag without protection is "write-only and unsafe" (4) |
+| Writer.pl | SetNewValuesFromFile | asks for `WrProtect` when it copies all tags, or by wildcard into the same name |
+| Writer.pl | WriteInfo | "Nothing written due to metadata errors", and 0, when a demoted error left the file unchanged (github #580) |
+| XMP.pm | FoundXMP | a namespace prefix named as a special key is not looked up in the table; the group names of an ExifTool RDF/XML namespace keep letters, digits, `-` and `_` only |
+
+With the dumps: the UAPI8 table of EXE.pm, the `StrictWrite` option, the
+`WriteOnly` flag of the Extra tags, new Nikon tables and tags (github
+#578) and NikonCustom settings, Samsung LogVideoVersion, the Keys tags
+XiaomiExifInfo, AndroidTimeZone and LogVideoInfo, version 2 sound
+descriptions in QuickTime.pm, `%fullKeysID` in WriteQuickTime.pl, the
+offset of Hasselblad FocusMode.
+
+The difference of 13.71 is gone: Perl 13.72 stops at a jbrd box whose end
+marker is lost with the condition the port had (github #574, reported
+from here), so a case compares the two on such a file (jbrd_noend.jxl).
+
+Outside ExifTool's subs:
+
+- the line of a warning written in a string (src/modules/jxl.rs, "substr
+  outside of string" passed on for BrotliUncompress), which
+  `remap_lines.py` does not move, was set by hand (step 3);
+- found by a new case and older than this release, not changed: `-z` on
+  a real `.gz` or `.bz2` file ends with "pipes are not supported" (the
+  interpreter opens no pipe), where Perl reads it through gzip or bzip2.
+  No case holds it.
+
+New CLI cases: 79, in cli_cases.txt (ELF and PE package notes, PLIST and
+XMP special keys, Keys IDs, `-csv`/`-json` databases with link columns,
+write-only tags through wildcards and copies, demoted errors and
+StrictWrite, with the files that follow one in the same command,
+OtherImageStart, the jbrd box without its end, `-listx` of the tables
+that changed), with 17 files made for them in scripts/cli_fixtures/.
+
+Oracles changed by 13.72 (tests/expected*): Hasselblad.jpg (FocusMode is
+AF-S; it was "Unknown (1)", read one byte too early). t/images is
+unchanged.
+
+Judges against the 13.72 release:
+
+- its suite: 117 scripts, 117 pass, 618/618 tests (as 13.71: no new
+  script; Hasselblad_2.out and ZIP_5.out changed);
+- compare_images: 201 identical, 0 different;
+- compare_cli: cli_cases 291/291, options 201/201, program 121/121,
+  subs_a 86/86, subs_b 80/80, get_image_info 123/123, set_image_info
+  99/99, full modules 55/55;
+- `cargo test`: 249 passed, 0 failed (1 ignored);
+- rawsamples: 455 files without the three 3FR files, the same in both
+  modes (the port run without File::StatX, `EXIFTOOL_WITHOUT`, as the
+  host's Perl has none); the three 3FR files the same in text mode, with
+  and without `-n`. The corpus was read through links;
+- the UAPI.8 notes, on real files too: the 123 programs and libraries of
+  the host (Ubuntu 24.04) that hold one, the same with `-a -u -G1 -s`;
+- the parity auditor (`parity --exiftool-path NEW`): 206/206 files the
+  same in reading, 484 write cases, none failing;
+- no photo of a recent Nikon and no Samsung or Xiaomi video were at
+  hand: the Keys tags were judged on a made file, the new Nikon tables
+  by `-listx` alone.
