@@ -2,7 +2,23 @@
 
 All notable changes to `exiftool-rs` are documented here.
 
-## [Unreleased]
+## [1.5.0] - 2027-01-02
+
+The changes of the GUI's Save and of `write_info` are by Panke-ki (#75).
+
+### Changed
+
+- The port follows ExifTool 13.72 (from 13.71): every change of ExifTool 13.72
+  (docs/port/UPGRADING.md lists the 22 subs). New: the UAPI.8 package notes of Linux programs
+  and libraries (ELF) and of Windows programs (PE); new Nikon tags; new Samsung, Xiaomi and
+  Android video tags; the `StrictWrite` option. When an error in one kind of metadata left
+  the file unchanged, the command says so ("Nothing written due to metadata errors") and ends
+  with a non-zero status; `StrictWrite` makes such an error stop the write, as before 13.60.
+  Fixed with them: a Samsung JPEG whose "other image" cannot be read is written with `-m`,
+  and Hasselblad FocusMode is read at the right place.
+- JPEG XL: ExifTool 13.72 has its author's fix for the damaged `jbrd` box that never ended
+  (exiftool/exiftool#574, reported from this port). The port runs his code, in place of the
+  guard it had of its own.
 
 ### Added
 
