@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>GROUPS</key>
+	<string>groups value</string>
+	<key>NOTES</key>
+	<string>notes value</string>
+	<key>PROCESS_PROC</key>
+	<integer>7</integer>
+	<key>VARS</key>
+	<dict>
+		<key>inner</key>
+		<string>in vars</string>
+	</dict>
+	<key>Ordinary</key>
+	<string>plain</string>
+</dict>
+</plist>

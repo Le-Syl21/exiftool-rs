@@ -241,3 +241,101 @@ W|-v3 -Artist=me -XMP:Title=t more/jbrd_after.jxl
 W|-Artist=me more/jbrd_nomain.jxl
 W|-v3 -Artist=me more/c2pa.tif
 W|-all= more/c2pa.tif
+
+# --- ExifTool 13.72. more/ holds the files of scripts/cli_fixtures made for
+# it. ELF files with UAPI.8 package notes: uapi8.elf (64-bit), uapi8_be.so
+# (32-bit, big-endian), uapi8_notes.elf (extended section numbers; notes of
+# another owner, of another type, without the null, that are not JSON),
+# uapi8_cut.elf (a note longer than its section), elf_short.elf (cut in its
+# section headers); PE files with a .pkgnote section: pkgnote.exe,
+# pkgnote_bad.exe
+R|-a -u -G1 -s more/uapi8.elf more/uapi8_be.so more/uapi8_notes.elf more/uapi8_cut.elf more/elf_short.elf
+R|-v3 more/uapi8.elf
+R|-v3 more/uapi8_be.so
+R|-v3 more/uapi8_notes.elf
+R|-j -G1 -struct more/uapi8.elf
+R|-X -l more/uapi8_be.so
+R|-a -u -G1 -s more/pkgnote.exe more/pkgnote_bad.exe
+R|-v3 more/pkgnote.exe
+R|-fast3 -a -G1 -s more/uapi8.elf more/pkgnote.exe
+R|-v3 t/images/EXE.elf
+R|-v3 t/images/EXE.so
+R|-listx -EXE:all
+W|-PackageName=x more/uapi8.elf
+# special.plist (keys named as the special keys of a tag table), many.plist
+# (more than 1000000 objects), groups.xmp (ExifTool namespaces whose group
+# names hold other characters, prefixes named as special keys)
+R|-a -G1 -s more/special.plist
+R|-v2 more/special.plist
+R|-a -G1 -s more/many.plist
+R|-a -G1 -s more/groups.xmp
+R|-v2 more/groups.xmp
+W|-tagsFromFile more/groups.xmp -all:all images/Writer.jpg
+# keys.mov (Keys IDs in and out of com.apple.quicktime, a version 2 sound
+# description), and the tables that came with new tags
+R|-a -G1:7 -s more/keys.mov
+R|-v3 more/keys.mov
+W|-v2 -Keys:AndroidVersion=15 -Keys:LogVideoInfo=off -Keys:AndroidTimeZone=+01:00 -Keys:XiaomiExifInfo=v more/keys.mov
+W|-Keys:all= more/keys.mov
+W|-Keys:Make=m -Keys:ExampleSomeNewThing=z more/keys.mov
+W|-v2 -Keys:AndroidVersion= -Keys:Make= more/keys.mov
+W|-Keys:AndroidVersion=15 -Keys:LogVideoInfo=on -Keys:Artist=a images/QuickTime.mov
+R|-listx -Keys:all
+R|-listx -Nikon:all
+R|-listx -NikonCustom:all
+R|-listx -Samsung:all
+R|-listx -Hasselblad:all
+R|-l -XML:all t/images/CaptureOne.eip
+R|-z -FileName -s 'echo hello|'
+# otherimage.jpg (OtherImageStart outside the file: a minor error in a
+# JPEG), badexif.heic (QuickTime.heic with an EXIF item whose Make offset is
+# bad: the error of one metadata type, demoted unless StrictWrite),
+# jbrd_noend.jxl (JXL3.jxl, the end marker of its jbrd box lost)
+W|-Artist=x more/otherimage.jpg
+W|-m -Artist=x more/otherimage.jpg
+W|-v3 -Artist=x more/otherimage.jpg
+W|-EXIF:Copyright=x more/badexif.heic
+W|-v2 -EXIF:Copyright=x more/badexif.heic
+W|-m -EXIF:Copyright=x more/badexif.heic
+W|-EXIF:Copyright=x -XMP:Title=y more/badexif.heic
+W|-api StrictWrite=1 -EXIF:Copyright=x -XMP:Title=y more/badexif.heic
+W|-api StrictWrite=1 -v2 -XMP:Title=y more/badexif.heic
+W|-api StrictWrite=0 -EXIF:Copyright=x more/badexif.heic
+W|-EXIF:Copyright=x more/badexif.heic images/Canon.jpg
+W|-EXIF:Copyright=x -o images/out.heic more/badexif.heic
+W|-all= more/badexif.heic
+R|-a -G1 -s more/jbrd_noend.jxl
+R|-v3 more/jbrd_noend.jxl
+W|-v3 -Artist=me -XMP:Title=t more/jbrd_noend.jxl
+W|-all= more/jbrd_noend.jxl
+W|-JPEGReconstructionData= more/jbrd_noend.jxl
+# links.csv and links.json (SymLink, HardLink, FileName and Directory
+# columns, which a database does not set; TestName and a name with "#",
+# which it does), links.xmp (tags named as the write-only tags), and the
+# write-only tags through wildcards
+W|-csv=more/links.csv images/Canon.jpg
+W|-csv=more/links.csv -v2 -overwrite_original images/Canon.jpg
+W|-csv=more/links.csv -SymLink -HardLink -FileName -Directory -Artist images/Canon.jpg
+W|-csv=more/links.csv -TestName -Artist images/Canon.jpg
+W|-csv=more/links.csv -System:all images/Canon.jpg
+W|-json=more/links.json images/Nikon.jpg
+W|-json=more/links.json -v2 images/Nikon.jpg
+W|-json=more/links.json -HardLink -Title images/Nikon.jpg
+W|-json=more/links.json -HardLink# -Title images/Nikon.jpg
+W|'-*Link=images/l.jpg' images/Canon.jpg
+W|-v2 '-*Link=images/l.jpg' images/Canon.jpg
+W|'-Hard?ink=images/l.jpg' images/Canon.jpg
+W|-HardLink=images/l.jpg images/Canon.jpg
+W|'-Test*=images/t.jpg' -Artist=x images/Canon.jpg
+W|'-Geo*=2003:05:24 17:09:31Z' images/Canon.jpg
+W|-v2 '-Force*=EXIF' -Artist=x images/Canon.jpg
+W|'-ExifUnicode*=MM' -UserComment=x images/Canon.jpg
+W|-tagsFromFile more/links.xmp images/Canon.jpg
+W|-v2 -tagsFromFile more/links.xmp images/Canon.jpg
+W|-tagsFromFile more/links.xmp -all:all images/Canon.jpg
+W|-v2 -tagsFromFile more/links.xmp -all:all images/Canon.jpg
+W|-tagsFromFile more/links.xmp '-*Link' images/Canon.jpg
+W|-tagsFromFile more/links.xmp -HardLink -TestName images/Canon.jpg
+W|-tagsFromFile more/links.xmp '-HardLink<SymLink' images/Canon.jpg
+W|-tagsFromFile more/links.xmp '-Hard*<Sym*' images/Canon.jpg
+W|-v2 -tagsFromFile more/links.xmp '-*<XMP-my:*' images/Canon.jpg

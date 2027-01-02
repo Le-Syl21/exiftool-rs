@@ -1,0 +1,2 @@
+SourceFile,SymLink,HardLink,FileName,Directory,Artist,System:SymLink,File:System:HardLink,XMP:Title,TestName
+images/Canon.jpg,images/sym.jpg,images/hard.jpg,renamed.jpg,images/moved,From CSV,images/sym2.jpg,images/hard2.jpg,CSV title,images/test.jpg

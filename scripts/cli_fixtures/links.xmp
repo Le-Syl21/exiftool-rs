@@ -1,0 +1,19 @@
+<?xpacket begin='﻿' id='W5M0MpCehiHzreSzNTczkc9d'?>
+<x:xmpmeta xmlns:x='adobe:ns:meta/'>
+<rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>
+ <rdf:Description rdf:about='' xmlns:dc='http://purl.org/dc/elements/1.1/' xmlns:my='http://example.com/my/1.0/'>
+  <dc:title><rdf:Alt><rdf:li xml:lang='x-default'>From links</rdf:li></rdf:Alt></dc:title>
+  <my:HardLink>images/hard.jpg</my:HardLink>
+  <my:SymLink>images/sym.jpg</my:SymLink>
+  <my:TestName>images/test.jpg</my:TestName>
+  <my:Geotag>images/Geotag.gpx</my:Geotag>
+  <my:Geotime>2003:05:24 17:09:31Z</my:Geotime>
+  <my:Geosync>+1:00</my:Geosync>
+  <my:Geolocate>Paris</my:Geolocate>
+  <my:ForceWrite>EXIF</my:ForceWrite>
+  <my:ExifUnicodeByteOrder>MM</my:ExifUnicodeByteOrder>
+  <my:FileName>images/renamed.jpg</my:FileName>
+ </rdf:Description>
+</rdf:RDF>
+</x:xmpmeta>
+<?xpacket end='w'?>
