@@ -430,6 +430,7 @@ fn source_file(it: &mut Interp, st: &mut St) -> ER<()> {
 /// `-z`: pipe compressed files through gzip or bzip2.
 fn unzip(it: &mut Interp, st: &mut St) -> ER<bool> {
     st.pipe = st.file.clone();
+    st.et.delete("TRUST_PIPE");
     if sv(it, "doUnzip").truthy() {
         // pipe through gzip or bzip2 if necessary
         if let Some(c) = re(r"\.(gz|bz2)$", "i").m(&st.file) {

@@ -739,10 +739,14 @@ fn set_from_database(it: &mut Interp, et: &Value, file: &Value) -> ER<bool> {
     if pl::str_eq(&csv, "JSON") {
         meth_void(it, et, "Options", vec![s("Charset"), s("UTF8")])?;
     }
+    // tags too dangerous to copy from database
+    let dangerous = Value::new_hash();
+    for k in ["sourcefile", "filename", "directory", "symlink", "hardlink"] {
+        dangerous.set(k, n(1));
+    }
     // read tags for SourceFile '*' plus the specific file
     let mut fs = vec![s("*")];
     fs.extend(pl::call_list(it, "main::MyConvertFileName", vec![et.clone(), file.clone()])?);
-    let skip = re(r"^([-_0-9A-Z]+:)*(SourceFile|Directory|FileName)$", "i");
     for f in fs {
         let mut csv_info = database.get(f.to_bytes());
         if !csv_info.truthy() {
@@ -778,11 +782,12 @@ fn set_from_database(it: &mut Interp, et: &Value, file: &Value) -> ER<bool> {
                 csv_et_prt = pl::method(it, &s("Image::ExifTool"), "new", vec![])?;
             }
             for csv_tag in pl::call_list(it, "Image::ExifTool::OrderedKeys", vec![csv_info.clone()])? {
-                if skip.is_match(&csv_tag) {
-                    continue;
-                }
                 let mut grps = pl::split(&re(":", ""), &csv_tag, 0);
                 let mut name = grps.pop().unwrap_or_default();
+                pl::warn_uninit(it, &name, "$name", "lc")?;
+                if dangerous.get(pl::lc(&name).to_bytes()).truthy() {
+                    continue;
+                }
                 while grps.len() < 2 {
                     grps.insert(0, s("All"));
                 }
@@ -813,8 +818,7 @@ fn set_from_database(it: &mut Interp, et: &Value, file: &Value) -> ER<bool> {
         }
         // run through tags in database order
         for csv_tag in pl::call_list(it, "Image::ExifTool::OrderedKeys", vec![csv_info.clone()])? {
-            // don't write SourceFile, Directory or FileName
-            if skip.is_match(&csv_tag) {
+            if re(r"([-\w]+)$", "").m(&csv_tag).is_some_and(|c| dangerous.get(pl::lc(&cap(&c, 1)).to_bytes()).truthy()) {
                 continue;
             }
             if !excl_tags.is_empty() {
