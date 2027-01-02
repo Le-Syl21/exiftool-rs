@@ -609,7 +609,7 @@ fn load_track_log_body(it: &mut Interp, et: Value, val: Value) -> ER<Value> {
                                 f.set("lat", sf.at(1));
                                 f.set("alt", sf.at(2));
                                 if i == 0 && hget(&points, &t).truthy() {
-                                    t = pl::add(&t, &Value::Num(0.001)); // (avoid dupicates)
+                                    t = pl::add(&t, &Value::Num(0.001)); // (avoid duplicates)
                                 }
                                 f.set("span", time_span.clone());
                                 hset(&points, &t, f);

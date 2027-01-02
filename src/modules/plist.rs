@@ -169,7 +169,7 @@ pub fn found_tag(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     }
 
     let tag = pl::join("/", &keys.items()); // generate tag ID from 'key' values
-    let mut tag_info = tag_table_ptr.get(tag.to_bytes());
+    let mut tag_info = if pl::pkg_hash(it, "Image::ExifTool::specialTags").get(tag.to_bytes()).truthy() { Value::Undef } else { tag_table_ptr.get(tag.to_bytes()) };
     if !tag_info.truthy() {
         if verbose.truthy() {
             pl::method(
@@ -298,6 +298,12 @@ fn extract_object_body(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value
     let mut buff = Value::Undef;
     let mut val = Value::Undef;
 
+    let num_objects = pl::add(&plist_info.get("NumObjects"), &n(1));
+    plist_info.set("NumObjects", num_objects.clone());
+    if pl::gt(&num_objects, &n(1000000)) {
+        pl::method(it, &et, "Warn", vec![pl::s("Too many objects in PLIST")])?;
+        return pl::ret_undef();
+    }
     if !read_eq(it, &raf, &mut buff, &n(1))? {
         return pl::ret_undef();
     }
@@ -643,6 +649,7 @@ pub fn process_binary_plist(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
     plist_info.set("RefProc", ref_proc);
     plist_info.set("Table", table.clone());
     plist_info.set("TagTablePtr", tag_table_ptr);
+    plist_info.set("NumObjects", n(0));
     // position file pointer at the top object, and extract it
     if !seek(it, &raf, table.at(top_obj.to_i64()), 0)? {
         return pl::ret(n(0));

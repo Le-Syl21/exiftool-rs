@@ -1595,7 +1595,7 @@ fn process_keys_impl(it: &mut Interp, a: &[Value]) -> ER<Vec<Value>> {
         re(r"\0.*", "s").subst(&mut tag, false, |_| Vec::new()); // truncate at null
         let full = tag.clone();
         if ns.eq_str("mdta") {
-            re(r"^com\.(apple\.quicktime\.)?", "").subst(&mut tag, false, |_| Vec::new()); // remove apple quicktime domain
+            re(r"^com\.apple\.quicktime\.", "").subst(&mut tag, false, |_| Vec::new()); // remove apple quicktime domain
         }
         if !tag.truthy() {
             tag = cat(&[&s("Tag_"), &ns]);
@@ -1657,6 +1657,7 @@ fn process_keys_impl(it: &mut Interp, a: &[Value]) -> ER<Vec<Value>> {
         } else if re(r"^[-\w. ]+$", "").is_match(&tag) || re(r"\w{4}", "").is_match(&tag) {
             // create info for tags with reasonable id's
             let mut name = pl::ucfirst(&tag);
+            re(r"^Com\.", "").subst(&mut name, false, |_| Vec::new());
             pl::tr(&mut name, "-0-9a-zA-Z_. ", "", "dc");
             re(r"[. ]+(.?)", "").subst(&mut name, true, |c| cap(c, 1).to_bytes().to_ascii_uppercase());
             re(r"_([a-z])", "").subst(&mut name, true, |c| [b"_".to_vec(), cap(c, 1).to_bytes().to_ascii_uppercase()].concat());

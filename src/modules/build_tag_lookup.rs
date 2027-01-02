@@ -1422,7 +1422,7 @@ fn write_tag_lookup_body(it: &mut Interp, a: Vec<Value>) -> ER<Vec<Value>> {
 // write the tag lookup table
 //
     // verify that certain critical tag names aren't duplicated
-    for tag in ["filename", "directory"] {
+    for tag in ["filename", "directory", "hardlink", "symlink"] {
         if !tag_lookup.get(tag).truthy() {
             continue;
         }

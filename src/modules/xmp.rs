@@ -1211,7 +1211,7 @@ fn found_xmp_v(it: &mut Interp, a: Vec<Value>) -> ER<Value> {
     if std_xlat_ns.get(ns.to_bytes()).truthy() {
         ns = std_xlat_ns.get(ns.to_bytes());
     }
-    let info = tag_table_ptr.get(ns.to_bytes());
+    let info = if pkg_hash(it, "Image::ExifTool::specialTags").get(ns.to_bytes()).truthy() { Value::Undef } else { tag_table_ptr.get(ns.to_bytes()) };
     let (mut table, mut added, mut xns) = (Value::Undef, Value::Undef, Value::Undef);
     let mut tag_id;
     if info.truthy() {
@@ -1441,6 +1441,13 @@ fn found_xmp_v(it: &mut Interp, a: Vec<Value>) -> ER<Value> {
         if cu.truthy() {
             if let Some(c) = m(&rx(r"^http://ns.exiftool.(?:ca|org)/(.*?)/(.*?)/", ""), &cu) {
                 let (mut g0, mut g1) = (cap(&c, 1), cap(&c, 2));
+                // (protect against garbage in group names)
+                for g in [&mut g0, &mut g1] {
+                    pl::tr(g, "-_0-9A-Za-z", "", "dc");
+                    if !pl::length(g).truthy() {
+                        *g = pl::s("XMP");
+                    }
+                }
                 // apply a little magic to recover original group names
                 // from this exiftool-written RDF/XML file
                 if pl::str_eq(&g1, "System") {
