@@ -24,15 +24,6 @@ pub(super) struct Bits {
     pub(super) error: bool,
 }
 
-/// `VAL << N` (a negative count shifts right, as perl's).
-fn shl(val: u64, n: i64) -> u64 {
-    if n < 0 {
-        val >> -n
-    } else {
-        val << n
-    }
-}
-
 impl Bits {
     /// `{ Pos => POS, DataPt => \DATA }`
     pub(super) fn new(pos: i64, data: Vec<u8>) -> Bits {
@@ -79,7 +70,8 @@ impl Bits {
             }
             num -= nb;
             let mask = (0xff << b) & (0xff >> (8 - b - nb));
-            val |= shl(byte & mask, j - b);
+            // (shift must be positive for Perl < 5.24)
+            val |= if j > b { (byte & mask) << (j - b) } else { (byte & mask) >> (b - j) };
             if num == 0 {
                 break;
             }
@@ -112,8 +104,8 @@ impl Bits {
             }
             num -= nb; // num bits remaining to write
             let mask = (0xff << b) & (0xff >> (8 - b - nb)); // mask for bits to set
-            // add bits to current byte
-            byte |= shl(val as u64, b - j) & mask;
+            // add bits to current byte (shift must be positive for Perl < 5.24)
+            byte |= if j > b { (val as u64 >> (j - b)) & mask } else { ((val as u64) << (b - j)) & mask };
             if i < self.data.len() {
                 self.data[i] = byte as u8;
             } else {
@@ -892,9 +884,6 @@ pub fn process_jbrd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
     loop {
         let mut marker = 0xc0 + bits.get(6);
         markers.push(marker);
-        // (`|| bits.error` is not in ExifTool 13.71: past the end of a damaged
-        // box GetBits returns 0 forever, and perl loops until it has no memory
-        // left. The error is reported below, as for the other reads.)
         if marker == 0xd9 || bits.error {
             break;
         }
@@ -960,9 +949,7 @@ pub fn process_jbrd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
     let num_comp;
     if comp_type == 3 {
         num_comp = bits.get(2) + 1;
-        for _ in 1..=num_comp {
-            bits.skip(8); // component ID's
-        }
+        bits.skip(8 * num_comp); // component ID's
     } else if comp_type == 0 {
         num_comp = 1;
     } else {
@@ -1062,7 +1049,7 @@ pub fn process_jbrd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
     if data.is_undef() && crate::interp::eval::warnings_enabled(it) {
         // (perl takes the substr of an argument when the sub reads it, and
         // warns there: BrotliUncompress's `my (...) = @_`)
-        let at = crate::interp::eval::location_suffix().replace("JXL.pm line 707", "Jpeg2000.pm line 902");
+        let at = crate::interp::eval::location_suffix().replace("JXL.pm line 708", "Jpeg2000.pm line 902");
         it.warn(pl::s(&format!("substr outside of string{at}")))?;
     }
     let dat = pl::call(it, "Image::ExifTool::Jpeg2000::BrotliUncompress", vec![et.clone(), data, pl::s("jbrd"), n(pay_len)])?;
