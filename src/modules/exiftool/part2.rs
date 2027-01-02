@@ -431,11 +431,11 @@ pub fn warn(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 /// Returns: true if error tag was added, otherwise warning was added
 pub fn error(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (slf, mut str, ignorable) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
-    if slf.get("DemoteErrors").truthy() {
-        if warn(it, vec![slf.clone(), pl::concat(&pl::s("[error] "), &str)], Want::Scalar)?.pop().unwrap_or_default().truthy() {
-            let d = slf.get("DemoteErrors");
-            slf.set("DemoteErrors", pl::add(&d, &n(1)));
-        }
+    if slf.get("DemoteErrors").truthy() && !slf.path(&["OPTIONS", "StrictWrite"]).truthy() {
+        warn(it, vec![slf.clone(), pl::concat(&pl::s("[error] "), &str)], Want::Scalar)?;
+        let d = slf.get("DemoteErrors");
+        slf.set("DemoteErrors", pl::add(&d, &n(1)));
+        slf.set("ErrorWasDemoted", n(1));
         return ret(n(1));
     } else if ignorable.truthy() {
         if slf.path(&["OPTIONS", "IgnoreMinorErrors"]).truthy() {
@@ -1190,6 +1190,8 @@ pub fn make_description(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Val
     let mut desc = ucfirst(&tag);
     // translate underlines to spaces
     tr(&mut desc, b"_", b" ", "");
+    // capitalize first words
+    re(r" ([a-z])", "").subst(&mut desc, true, |c| [b" ", &cap(c, 1).to_bytes().to_ascii_uppercase()[..]].concat());
     // remove hex TagID from name (to avoid inserting spaces in the number)
     if tag_id.is_undef() {
         let mut c1 = Value::Undef;
