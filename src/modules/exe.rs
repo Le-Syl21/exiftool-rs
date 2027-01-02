@@ -93,7 +93,7 @@ pub fn process_chm(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let raf = dir_info.get("RAF");
     let buff = cell(Value::Undef);
 
-    pl::at(933);
+    pl::at(963);
     raf_defined(&raf, "Read")?;
     if !(pl::num_eq(&read(it, &raf, &buff, n(56))?, &n(56))
         && re(r"^ITSF.{20}\x10\xfd\x01\x7c\xaa\x7b\xd0\x11\x9e\x0c\0\xa0\xc9\x22\xe6\xec", "s").is_match(&val(&buff)))
@@ -108,7 +108,7 @@ pub fn process_chm(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 }
 
 fn read_unicode_str_impl(it: &mut Interp, data_pt: &Value, mut pos: Value, mut end: Value, et: &Value) -> ER<(Value, Value)> {
-    pl::at(950);
+    pl::at(993);
     let data = pl::sderef(data_pt)?;
     if pl::gt(&end, &pl::length(&data)) {
         end = pl::length(&data); // (be safe)
@@ -278,7 +278,7 @@ fn process_pe_resources_impl(it: &mut Interp, et: &Value, dir_info: &Value) -> E
         return Ok(n(0)); // protect against deep recursion
     }
     // read the resource header
-    pl::at(1076);
+    pl::at(1119);
     raf_defined(&raf, "Seek")?;
     if !(seek(it, &raf, dir_start, 0)? && pl::num_eq(&read(it, &raf, &buff, n(16))?, &n(16))) {
         return Ok(n(0));
@@ -361,7 +361,7 @@ pub fn process_pe_resources(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
 fn process_pe_dict_impl(it: &mut Interp, et: &Value, dir_info: &Value) -> ER<Value> {
     let raf = dir_info.get("RAF");
     let data_pt = dir_info.get("DataPt");
-    pl::at(1138);
+    pl::at(1181);
     let dir_len = pl::length(&pl::sderef(&data_pt)?);
     let sections = Value::new_array(Vec::new());
     let mut dir_info2: Option<Value> = None;
@@ -434,7 +434,7 @@ pub fn mach_override(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>>
 fn extract_mach_tags_impl(it: &mut Interp, et: &Value, data_pt: &Value, do_obj: &Value) -> ER<Value> {
     // get information about mach header based on the magic number (first 4 bytes)
     let mach_type = runtime::lex_hash(it, MODULE, "machType");
-    pl::at(1201);
+    pl::at(1253);
     let key = pl::substr(&pl::sderef(data_pt)?, 0, Some(4));
     let info = mach_type.get(key.to_bytes());
     if info.truthy() {
@@ -486,7 +486,7 @@ pub fn process_exe(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (buff, buf2) = (cell(Value::Undef), cell(Value::Undef));
     let (mut type_, mut mime, mut ext, mut tag_table_ptr) = (Value::Undef, Value::Undef, Value::Undef, Value::Undef);
 
-    pl::at(1244);
+    pl::at(1389);
     raf_defined(&raf, "Read")?;
     let mut size = read(it, &raf, &buff, n(0x40))?;
     if !size.truthy() {

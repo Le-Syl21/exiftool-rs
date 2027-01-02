@@ -348,7 +348,7 @@ pub fn handle_iloc(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 
 fn handle_iloc_v(it: &mut Interp, et: &Value, dir_info: &Value, data_pt: &Value, outfile: &Value) -> ER<i64> {
     let off = dir_info.get("ChunkOffset");
-    pl::at(231);
+    pl::at(229);
     let len = len_of(&pl::sderef(data_pt)?);
     if pl::lt(&len, &n(8)) {
         return Ok(0);
@@ -545,7 +545,7 @@ fn format_qt_value_v(it: &mut Interp, et: &Value, val_pt: &Value, tag_info: &Val
     if (format.truthy() && !pl::str_eq(&format, "string")) || (!format.truthy() && writable.truthy() && !pl::str_eq(&writable, "string")) {
         // ($$valPt as a sub argument and an assignment target autovivifies
         // the lexical $valPt; a string dies under strict refs)
-        pl::at(358);
+        pl::at(356);
         if val_pt.is_undef() {
             val_pt = pl::sref(Value::Undef);
         }
@@ -562,7 +562,7 @@ fn format_qt_value_v(it: &mut Interp, et: &Value, val_pt: &Value, tag_info: &Val
             flags = if f.truthy() { f } else { n(0) };
         }
     } else {
-        pl::at(364);
+        pl::at(362);
         v = pl::sderef(&val_pt)?;
         if re(r"^\xff\xd8\xff", "").is_match(&v) {
             flags = n(0x0d); // JPG
@@ -610,7 +610,7 @@ pub fn write_nextbase(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value
         inc_changed(&et);
         return ret(s(""));
     }
-    pl::at(402);
+    pl::at(400);
     ret(pl::sderef(&dir_info.get("DataPt"))?)
 }
 
@@ -626,7 +626,7 @@ pub fn write_keys(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         return ret(n(1)); // allow dummy access to autoload this package
     }
     let data_pt = dir_info.get("DataPt");
-    pl::at(417);
+    pl::at(415);
     let mut dir_len = len_of(&pl::sderef(&data_pt)?);
     let done = Value::new_hash();
     let remap = Value::new_hash();
@@ -787,7 +787,7 @@ fn group_ids_v(it: &mut Interp, data_pt: &Value, box_: &Value) -> ER<Value> {
             return Ok(Value::Undef);
         }
         let mut len = get32u(it, data_pt, pos.clone())?;
-        pl::at(533);
+        pl::at(531);
         let type_ = pl::substr(&pl::sderef(data_pt)?, pl::add(&pos, &n(4)).to_i64(), Some(4));
         let mut hdr = n(8);
         if pl::num_eq(&len, &n(1)) {
@@ -1621,7 +1621,7 @@ fn write_quick_time_v(it: &mut Interp, et: &Value, dir_info: &Value, tag_table_p
                 let pos = pl::sub(&raf_tell(it, &raf)?, &n(4));
                 // (this hack is for the Insta360 X6 which writes Movie-Meta as a fullbox)
                 size = pl::sub(&get32u(it, &pl::sref(tag.clone()), n(0))?, &n(8));
-                pl::at(1166);
+                pl::at(1164);
                 if pl::num_eq(&pos, &n(4)) && pl::ge(&size, &n(0)) && pl::le(&pl::add(&size, &n(12)), &len_of(&pl::sderef(&data_pt)?)) &&
                     pl::num_eq(&raf_read(it, &raf, &mut buff, n(4))?, &n(4)) && re(r"^[a-zA-Z]{4}$", "").is_match(&buff)
                 {

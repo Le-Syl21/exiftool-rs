@@ -90,7 +90,7 @@ pub fn process_leica_leic(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<
     let dir_len = if dir_len.truthy() {
         dir_len
     } else {
-        pl::at(2843);
+        pl::at(2844);
         pl::sub(&pl::length(&pl::sderef(&data_pt)?), &dir_start)
     };
     if pl::lt(&dir_len, &n(6)) {

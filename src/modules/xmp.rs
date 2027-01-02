@@ -1681,10 +1681,10 @@ fn parse_xmp_element_body(it: &mut Interp, et: &Value, tag_table_ptr: &Value, da
     // ($end or $end = length $$dataPt; then pos($$dataPt) = $start, which
     // autovivifies an undefined $dataPt but dies on any other non-reference)
     if !end.truthy() {
-        pl::at(3916);
+        pl::at(3918);
         pl::sderef(data_pt)?;
     } else if !data_pt.is_undef() {
-        pl::at(3924);
+        pl::at(3926);
         pl::sderef(data_pt)?;
     }
     let data = data_pt.deref().to_bytes();

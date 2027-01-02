@@ -255,7 +255,7 @@ pub fn get_bits(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 /// Returns: true on success and writes the bit stream to DataPt
 pub fn set_bits(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let (bits, num, val) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
-    pl::at(143);
+    pl::at(144);
     let mut b = Bits::load(&bits)?;
     let ok = b.set(num.to_i64(), val.to_i64());
     b.store(&bits, true)?;
@@ -287,7 +287,7 @@ pub fn get_sel4(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         b.store(&bits, false)?;
         return ret(n(0));
     }
-    pl::at(184);
+    pl::at(185);
     let [num, add] = selection(&sel)?;
     let val = b.get(num) + add;
     b.store(&bits, false)?;
@@ -300,9 +300,9 @@ pub fn get_sel4(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 /// Returns: 1 on success and sets bits in bitstream, otherwise sets $$bits{Error}
 pub fn set_sel4(_it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let bits = arg(&a, 0);
-    pl::at(197);
+    pl::at(198);
     let sel = [selection(&arg(&a, 1))?, selection(&arg(&a, 2))?, selection(&arg(&a, 3))?, selection(&arg(&a, 4))?];
-    pl::at(143);
+    pl::at(144);
     let mut b = Bits::load(&bits)?;
     let ok = b.set_sel4(&sel, arg(&a, 5).to_i64());
     b.store(&bits, true)?;
@@ -353,7 +353,7 @@ fn write_meta_boxes1(it: &mut Interp, et: &Value, outfile: &Value, box_meta: &Va
             }
         }
         if compress.truthy() {
-            pl::at(245);
+            pl::at(246);
             let data = pl::concat(&hdr, &pl::sderef(&pt)?);
             let dat = brotli_compress(it, et, data, type_)?;
             if !dat.is_undef() {
@@ -366,7 +366,7 @@ fn write_meta_boxes1(it: &mut Interp, et: &Value, outfile: &Value, box_meta: &Va
                 continue;
             }
         }
-        pl::at(252);
+        pl::at(253);
         let data = pl::sderef(&pt)?;
         let len = pl::pack("N", &[pl::add(&pl::add(&pl::length(&data), &pl::length(&hdr)), &n(8))])?;
         if !write(it, outfile, &[len, pl::s(type_), hdr, data])? {
@@ -393,7 +393,7 @@ pub fn write_jbrd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 }
 
 fn write_jbrd1(it: &mut Interp, et: &Value, outfile: &Value, data_pt: &Value) -> ER<bool> {
-    pl::at(265);
+    pl::at(266);
     let data = pl::sderef(data_pt)?.to_bytes();
     let data_len = data.len();
     let jbrd = et.get("jbrdInfo");
@@ -594,7 +594,7 @@ pub fn finish_jbrd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
             meta.delete("DataPt");
             box_list.push((meta.get("BoxID"), data_pt.clone()));
             if meta.get("BoxID").eq_str("brob") {
-                pl::at(410);
+                pl::at(411);
                 let data = pl::substr(&pl::sderef(&data_pt)?, 4, None);
                 let dat = pl::call(it, "Image::ExifTool::Jpeg2000::BrotliUncompress", vec![et.clone(), data, pl::s(type_)])?;
                 if !dat.truthy() {
@@ -607,7 +607,7 @@ pub fn finish_jbrd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
                     m(it, &et, "VerboseDump", vec![data_pt.clone()])?;
                 }
             }
-            pl::at(419);
+            pl::at(420);
             let data = pl::sderef(&data_pt)?;
             let data_len = pl::length(&data).to_i64();
             if data_len > 65533 && !del_jbrd {
@@ -668,7 +668,7 @@ pub fn finish_jbrd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
                 continue;
             }
             let data = seg.at(3);
-            pl::at(450);
+            pl::at(451);
             pl::warn_uninit(it, &data, "", "pattern match (m//)")?;
             if !(if is_exif { re(r"^\xff\xe1..Exif\0\0", "s").is_match(&data) } else { xmp_ext.is_match(&data) }) {
                 continue;
@@ -680,7 +680,7 @@ pub fn finish_jbrd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
                 // deleting jbrd box, so assemble EXIF/XMP for separate processing
                 // (blindly assemble extended XMP boxes. will work  most of the time)
                 let pt = meta.get("DataPt");
-                pl::at(458);
+                pl::at(459);
                 let more = pl::substr(&data, if is_exif { 10 } else { 79 }, None);
                 let all = pl::concat(&pt.deref(), &more);
                 if pt.is_undef() {
@@ -720,7 +720,7 @@ pub fn finish_jbrd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
             }
             let dat = m(it, &et, "WriteDirectory", vec![di, tbl, proc_])?;
             let pt = if !dat.is_undef() { pl::sref(dat) } else { meta.get("DataPt") };
-            pl::at(486);
+            pl::at(487);
             if !pl::length(&pl::sderef(&pt)?).truthy() {
                 box_meta.delete(type_);
                 continue;
@@ -745,7 +745,7 @@ pub fn finish_jbrd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
             deleted_com = true;
             continue;
         }
-        pl::at(502);
+        pl::at(503);
         pl::warn_uninit(it, &seg.at(3), "", "concatenation (.) or string")?;
         jpg.extend_from_slice(&seg.at(3).to_bytes());
     }
@@ -758,7 +758,7 @@ pub fn finish_jbrd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
             deleted_app = true;
             continue;
         }
-        pl::at(508);
+        pl::at(509);
         pl::warn_uninit(it, &seg.at(3), "", "concatenation (.) or string")?;
         jpg.extend_from_slice(&seg.at(3).to_bytes());
     }
@@ -817,7 +817,7 @@ pub fn finish_jbrd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
                     if pl::num_eq(&old_changed, &et.get("CHANGED")) {
                         // nothing changed, so copy original jbrd/Exif/xml boxes
                         for (id, pt) in &box_list {
-                            pl::at(547);
+                            pl::at(548);
                             let data = pl::sderef(pt)?;
                             let len = pl::pack("N", &[pl::length(&data)])?;
                             if !write(it, &outfile, &[id.clone(), len, data])? {
@@ -1057,7 +1057,7 @@ pub fn process_jbrd(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> 
         return ret(n(1));
     }
 
-    pl::at(707);
+    pl::at(708);
     let data = pl::substr(&pl::sderef(&data_pt)?, pos, None);
     if data.is_undef() && crate::interp::eval::warnings_enabled(it) {
         // (perl takes the substr of an argument when the sub reads it, and
@@ -1128,7 +1128,7 @@ pub fn process_jxl_codestream(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Ve
     let (et, dir_info, mut tag_tbl) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
     let data_pt = dir_info.get("DataPt");
 
-    pl::at(759);
+    pl::at(760);
     let data = pl::sderef(&data_pt)?;
     if !re(r"^(\0\0\0\0)?\xff\x0a", "").is_match(&data) {
         // validate codestream
@@ -1191,7 +1191,7 @@ pub fn process_jxl(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     let outfile = dir_info.get("OutFile");
     let (mut hdr, mut buff) = (Value::Undef, Value::Undef);
 
-    pl::at(817);
+    pl::at(818);
     if !read_eq(it, &raf, &mut hdr, &n(12))? {
         return ret(n(0));
     }

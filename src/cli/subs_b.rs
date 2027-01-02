@@ -680,7 +680,7 @@ fn suggested_extension(it: &mut Interp, a: Vec<Value>, _want: Want) -> ER<Vec<Va
         return pl::ret(s("txt"));
     }
     let raw;
-    pl::at(4588);
+    pl::at(4591);
     let val = pl::sderef(&val_pt)?;
     let m = |p: &'static str, f: &'static str| re(p, f).is_match(&val);
     if m(r"^\xff\xd8\xff", "") {
@@ -863,7 +863,7 @@ fn filename_sprintf_body(it: &mut Interp, a: Vec<Value>, _want: Want) -> ER<Vec<
                     search = g[0].unwrap().1;
                 }
                 let idx = if gi.truthy() { gi.to_i64() } else { 0 };
-                pl::at(4703);
+                pl::at(4706);
                 let gv = match &groups {
                     Value::ArrayRef(_) => groups.at(idx),
                     v => {
@@ -1161,7 +1161,7 @@ fn slurp_file(it: &mut Interp, a: Vec<Value>, _want: Want) -> ER<Vec<Value>> {
     builtin(it, "binmode(INFILE)", &[], &[], Want::Scalar)?;
     // (CAREFUL!:  must clear buffer first to reset possible utf8 flag because the data
     //  would be corrupted if it was read into a buffer which had the utf8 flag set!)
-    pl::at(4891);
+    pl::at(4894);
     pl::sderef(&buff_pt)?;
     pl::set_deref(&buff_pt, Value::Undef)?;
     let mut bsize = 1024 * 1024;

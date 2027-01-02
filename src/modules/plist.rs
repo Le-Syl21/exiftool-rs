@@ -576,12 +576,12 @@ pub fn process_binary_plist(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<
     if data_pt.truthy() {
         let start = dir_info.get("DirStart");
         let dir_len = dir_info.get("DirLen");
-        pl::at(411);
+        pl::at(415);
         if start.truthy()
             || (dir_len.truthy() && !pl::num_eq(&dir_len, &pl::length(&pl::sderef(&data_pt)?)))
         {
             let off = if start.truthy() { start.to_i64() } else { 0 };
-            pl::at(412);
+            pl::at(416);
             let buf2 = pl::substr(&pl::sderef(&data_pt)?, off, Some(dir_len.to_i64()));
             let r = pl::call(
                 it,
@@ -688,7 +688,7 @@ pub fn process_plist(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>>
     let mut result = Value::Undef;
     let mut not_xml = false;
 
-    pl::at(463);
+    pl::at(468);
     if data_pt.truthy() && !match_at_start(it, &data_pt, &start, "<", true)? {
         not_xml = true;
     }
@@ -718,7 +718,7 @@ pub fn process_plist(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>>
     } else if !data_pt.truthy() {
         return pl::ret(n(0));
     }
-    pl::at(481);
+    pl::at(486);
     if match_at_start(it, &data_pt, &start, "bplist0", false)? {
         // binary PLIST
         // binary PLIST file
