@@ -3370,7 +3370,8 @@ fn write_exif_v(it: &mut Interp, et: &Value, dir_info0: &Value, tag_table_ptr: &
                         }
                     } else {
                         let data_name = if data_tag.truthy() { data_tag.clone() } else { tag_info.get("Name") };
-                        if pl::method(it, &et, "Error", vec![cat(&[pl::s("Error reading "), data_name, pl::s(" data in "), name.clone()]), n(in_maker_notes as i64)])?.truthy() {
+                        let minor = in_maker_notes || (et.get("FILE_TYPE").eq_str("JPEG") && data_name.eq_str("OtherImageStart"));
+                        if pl::method(it, &et, "Error", vec![cat(&[pl::s("Error reading "), data_name, pl::s(" data in "), name.clone()]), n(minor as i64)])?.truthy() {
                             return Ok(Value::Undef);
                         }
                         put(&buff, pl::s(""));

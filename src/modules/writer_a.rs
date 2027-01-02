@@ -3875,6 +3875,7 @@ fn set_new_values_from_file_body(it: &mut Interp, a: Vec<Value>) -> ER<Vec<Value
     // simply transfer all tags from source image if no tags specified
     //
     if set_tags.is_empty() {
+        opts.set("WrProtect", n(1));
         // transfer maker note information to this object
         self_.set("MAKER_NOTE_BYTE_ORDER", src_exif_tool.get("MAKER_NOTE_BYTE_ORDER"));
         let tag_extra = src_exif_tool.get("TAG_EXTRA");
@@ -4092,6 +4093,7 @@ fn set_new_values_from_file_body(it: &mut Interp, a: Vec<Value>) -> ER<Vec<Value
             // exclude this tag by leaving $dst undefined
             dst = Value::Undef;
         } else {
+            opts2.set("WrProtect", n(1)); // don't set write-only tag using wildcards
             let g = if grp.truthy() { grp.clone() } else { s("") };
             dst = Value::new_array(vec![g, if opts2.get("WILD").truthy() { s("*") } else { tag.clone() }]); // use same group name for dest
         }
@@ -4359,6 +4361,7 @@ fn set_new_value_body(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Valu
     let mut verbose = opt(&self_, "Verbose");
     let out = opt(&self_, "TextOut");
     let protected = if options.get("Protected").truthy() { options.get("Protected") } else { n(0) };
+    let mut wr_protect = options.get("WrProtect");
     let mut list_only = options.get("ListOnly");
     let set_tags = options.get("SetTags");
     let no_flat = options.get("NoFlat");
@@ -4690,6 +4693,9 @@ fn set_new_value_body(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Valu
     //
     // get list of tags we want to set
     //
+    if re(r"[?*]", "").is_match(&tag) {
+        wr_protect = n(1); // prevent write-only tags from being written using wildcards
+    }
     let orig_tag = tag.clone();
     let mut matching_tags = pl::call_list(it, "Image::ExifTool::TagLookup::FindTagInfo", vec![tag.clone()])?;
     if matching_tags.is_empty() {
@@ -4984,6 +4990,10 @@ fn set_new_value_body(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Valu
         if no_flat.truthy() && !tag_info.get("Flat").is_undef() {
             prot = n(1);
         }
+        // increase protection for write-only tags when wildcards or copying
+        if wr_protect.truthy() && tag_info.get("WriteOnly").truthy() && !prot.truthy() {
+            prot = n(4);
+        }
         if prot.truthy() {
             prot = ops::bit_and(&prot, &ops::bit_not(&protected));
             if prot.truthy() {
@@ -4991,6 +5001,7 @@ fn set_new_value_body(it: &mut Interp, a: Vec<Value>, want: Want) -> ER<Vec<Valu
                     1 => s("unsafe"),
                     2 => s("protected"),
                     3 => s("unsafe and protected"),
+                    4 => s("write-only and unsafe"),
                     _ => Value::Undef,
                 };
                 if gt(&verbose, 1) {
@@ -6310,7 +6321,12 @@ fn write_info_body(it: &mut Interp, a: Vec<Value>) -> ER<Vec<Value>> {
         }
         rtn_val = n(0); // return 0 on failure
     } else if pl::gt(&rtn_val, &n(0)) && !self_.get("CHANGED").truthy() {
-        rtn_val = pl::add(&rtn_val, &n(1));
+        if self_.get("ErrorWasDemoted").truthy() {
+            error_(it, &self_, s("Nothing written due to metadata errors"))?;
+            rtn_val = n(0);
+        } else {
+            rtn_val = n(2);
+        }
     }
     // set things back to the way they were
     self_.set("RAF", old_raf);
