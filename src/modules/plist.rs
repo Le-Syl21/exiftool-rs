@@ -169,7 +169,14 @@ pub fn found_tag(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     }
 
     let tag = pl::join("/", &keys.items()); // generate tag ID from 'key' values
-    let mut tag_info = if pl::pkg_hash(it, "Image::ExifTool::specialTags").get(tag.to_bytes()).truthy() { Value::Undef } else { tag_table_ptr.get(tag.to_bytes()) };
+    let mut tag_info = if pl::pkg_hash(it, "Image::ExifTool::specialTags")
+        .get(tag.to_bytes())
+        .truthy()
+    {
+        Value::Undef
+    } else {
+        tag_table_ptr.get(tag.to_bytes())
+    };
     if !tag_info.truthy() {
         if verbose.truthy() {
             pl::method(
