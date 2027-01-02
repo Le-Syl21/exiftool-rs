@@ -107,6 +107,21 @@ pub fn process_chm(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     ret(n(1))
 }
 
+/// Process UAPI.8 JSON-format metadata
+/// Inputs: 0) ExifTool ref, 1) dirInfo ref, 2) tag table ref
+/// Returns: 1 on success
+pub fn process_uapi8(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
+    let (et, dir_info, tag_table_ptr) = (arg(&a, 0), arg(&a, 1), arg(&a, 2));
+    pl::at(979);
+    runtime::require(it, "Image::ExifTool::JSON")?;
+    pl::at(980);
+    let result = pl::call(it, "Image::ExifTool::JSON::ProcessJSON", vec![et.clone(), dir_info, tag_table_ptr])?;
+    if !result.truthy() {
+        warn(it, &et, "UAPI.8 JSON format error")?;
+    }
+    ret(result)
+}
+
 fn read_unicode_str_impl(it: &mut Interp, data_pt: &Value, mut pos: Value, mut end: Value, et: &Value) -> ER<(Value, Value)> {
     pl::at(993);
     let data = pl::sderef(data_pt)?;
@@ -366,6 +381,7 @@ fn process_pe_dict_impl(it: &mut Interp, et: &Value, dir_info: &Value) -> ER<Val
     let sections = Value::new_array(Vec::new());
     let mut dir_info2: Option<Value> = None;
     let mut rsrc_found = false;
+    let buff = cell(Value::Undef);
 
     // loop through all sections
     let mut pos = n(0);
@@ -377,6 +393,21 @@ fn process_pe_dict_impl(it: &mut Interp, et: &Value, dir_info: &Value) -> ER<Val
             let offset = call(it, "Get32u", vec![data_pt.clone(), pl::add(&pos, &n(20))])?;
             // remember the section offsets for the VirtualAddress lookup later
             sections.push(hash(&[("Base", offset.clone()), ("Size", size.clone()), ("VirtualAddress", va)]));
+            // read UAPI.8 pkgnote (untested)
+            let mut pkgnote = pl::str_eq(&name, ".pkgnote") && pl::lt(&size, &n(10000000));
+            if pkgnote {
+                pl::at(1194);
+                raf_defined(&raf, "Seek")?;
+                pkgnote = seek(it, &raf, offset.clone(), 0)? && pl::num_eq(&read(it, &raf, &buff, size.clone())?, &size);
+            }
+            if pkgnote {
+                let mut b = val(&buff);
+                re(r"\0.*", "s").subst(&mut b, false, |_| Vec::new()); // end at null termination
+                set(&buff, b);
+                let tbl = call(it, "GetTagTable", vec![pl::s("Image::ExifTool::EXE::UAPI8")])?;
+                pl::method(it, et, "ProcessDirectory", vec![hash(&[("DirName", pl::s("UAPI8")), ("DataPt", rf(&buff))]), tbl])?;
+                break 'body; // next
+            }
             // save details of the first resource section (or .text if .rsrc not found, ref forum11465)
             let take = if pl::str_eq(&name, ".rsrc\0\0\0") && !rsrc_found {
                 rsrc_found = true;
@@ -475,6 +506,153 @@ fn extract_mach_tags_impl(it: &mut Interp, et: &Value, data_pt: &Value, do_obj: 
 /// Returns: true if Mach header was found
 pub fn extract_mach_tags(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
     ret(extract_mach_tags_impl(it, &arg(&a, 0), &arg(&a, 1), &arg(&a, 2))?)
+}
+
+fn process_elf_impl(it: &mut Interp, et: &Value, dir_info: &Value) -> ER<Value> {
+    let raf = dir_info.get("RAF");
+    let data_pt = dir_info.get("DataPt");
+    let (buff, sec_names) = (cell(Value::Undef), cell(Value::Undef));
+    let mut sections: Vec<Value> = Vec::new();
+
+    // ELF identification (already validated "\x7fELF")
+    pl::at(1298);
+    let u = pl::unpack("x4CC", &pl::sderef(&data_pt)?)?;
+    let (class, order) = (arg(&u, 0), arg(&u, 1));
+    if !(class.truthy() && pl::le(&class, &n(2)) && order.truthy() && pl::le(&order, &n(2))) {
+        return Ok(n(0));
+    }
+    call(it, "SetByteOrder", vec![pl::s(if pl::num_eq(&order, &n(1)) { "II" } else { "MM" })])?;
+    let is64 = pl::num_eq(&class, &n(2));
+
+    // read the rest of the ELF header
+    let len = n(if is64 { 64 } else { 52 });
+    let more = pl::sub(&len, &pl::length(&data_pt.deref()));
+    if pl::gt(&more, &n(0)) {
+        pl::at(1307);
+        raf_defined(&raf, "Read")?;
+        if !pl::num_eq(&read(it, &raf, &buff, more.clone())?, &more) {
+            return Ok(n(0));
+        }
+        pl::set_deref(&data_pt, pl::concat(&data_pt.deref(), &val(&buff)))?;
+    }
+    let tag_table_ptr = call(it, "GetTagTable", vec![pl::s("Image::ExifTool::EXE::ELF")])?;
+    dir_info.set("DirLen", len);
+    pl::method(it, et, "ProcessDirectory", vec![dir_info.clone(), tag_table_ptr])?;
+
+    // override file type if this is a library or object file
+    let oft = et.get("VALUE").get("ObjectFileType");
+    let key = if oft.truthy() { oft } else { n(0) };
+    let over = match &*key.to_bytes() {
+        b"1" => Some(("ELF object file", "O")),
+        b"3" => Some(("ELF shared library", "SO")),
+        _ => None,
+    };
+    if let Some((d, e)) = over {
+        pl::method(it, et, "OverrideFileType", vec![pl::s(d), Value::Undef, pl::s(e)])?;
+    }
+
+    // get information about section header table
+    let (off, sh_off) = if is64 { (12, call(it, "Get64u", vec![data_pt.clone(), n(40)])?) } else { (0, call(it, "Get32u", vec![data_pt.clone(), n(32)])?) };
+    let sh_size = call(it, "Get16u", vec![data_pt.clone(), n(46 + off)])?;
+    if !(pl::gt(&sh_off, &n(0)) && pl::ge(&sh_size, &n(if is64 { 64 } else { 40 }))) {
+        return Ok(n(0));
+    }
+    let mut sh_num = call(it, "Get16u", vec![data_pt.clone(), n(48 + off)])?;
+    let mut i_names = call(it, "Get16u", vec![data_pt.clone(), n(50 + off)])?;
+
+    // read section header 0
+    pl::at(1329);
+    raf_defined(&raf, "Seek")?;
+    if !(seek(it, &raf, sh_off, 0)? && pl::num_eq(&read(it, &raf, &buff, sh_size.clone())?, &sh_size)) {
+        return Ok(n(0));
+    }
+    // get extended numbers if necessary
+    if !sh_num.truthy() {
+        sh_num = if is64 { call(it, "Get64u", vec![rf(&buff), n(32)])? } else { call(it, "Get32u", vec![rf(&buff), n(20)])? };
+    }
+    if pl::num_eq(&i_names, &n(0xffff)) {
+        i_names = call(it, "Get32u", vec![rf(&buff), n(if is64 { 40 } else { 24 })])?;
+    }
+    if !(pl::gt(&sh_num, &n(0)) && pl::lt(&i_names, &sh_num)) {
+        return Ok(n(0));
+    }
+    // read through remaining section headers
+    let mut i = n(0);
+    loop {
+        // ($sections[$i] = {...}: $i counts from 0, so a push)
+        sections.push(hash(&[
+            ("NPos", call(it, "Get32u", vec![rf(&buff), n(0)])?), // position of name string
+            ("Type", call(it, "Get32u", vec![rf(&buff), n(4)])?), // section type
+            ("Base", if is64 { call(it, "Get64u", vec![rf(&buff), n(24)])? } else { call(it, "Get32u", vec![rf(&buff), n(16)])? }),
+            ("Size", if is64 { call(it, "Get64u", vec![rf(&buff), n(32)])? } else { call(it, "Get32u", vec![rf(&buff), n(20)])? }),
+        ]));
+        i = pl::add(&i, &n(1));
+        if pl::ge(&i, &sh_num) {
+            break;
+        }
+        if !pl::num_eq(&read(it, &raf, &buff, sh_size.clone())?, &sh_size) {
+            return Ok(n(0));
+        }
+    }
+    // read section-name string table
+    let section = sections.get(i_names.to_i64() as usize).cloned().unwrap_or_default();
+    if !seek(it, &raf, section.get("Base"), 0)? {
+        return Ok(n(0));
+    }
+    if !pl::num_eq(&read(it, &raf, &sec_names, section.get("Size"))?, &section.get("Size")) {
+        return Ok(n(0));
+    }
+
+    // parse ELF notes to find UAPI.8 JSON metadata
+    for section in &sections {
+        if !pl::num_eq(&section.get("Type"), &n(7)) {
+            continue; // only care about note sections
+        }
+        if pl::gt(&pl::add(&section.get("NPos"), &n(14)), &pl::length(&val(&sec_names))) {
+            continue;
+        }
+        if !pl::str_eq(&substr(it, &val(&sec_names), &section.get("NPos"), Some(&n(14)))?, ".note.package\0") {
+            continue;
+        }
+        if !seek(it, &raf, section.get("Base"), 0)? {
+            return Ok(n(0));
+        }
+        if !pl::num_eq(&read(it, &raf, &buff, section.get("Size"))?, &section.get("Size")) {
+            return Ok(n(0));
+        }
+        let mut pos = n(0);
+        while pl::le(&pl::add(&pos, &n(12)), &pl::length(&val(&buff))) {
+            let name_len = call(it, "Get32u", vec![rf(&buff), pos.clone()])?;
+            let desc_len = call(it, "Get32u", vec![rf(&buff), pl::add(&pos, &n(4))])?;
+            let type_ = call(it, "Get32u", vec![rf(&buff), pl::add(&pos, &n(8))])?;
+            pos = pl::add(&pos, &n(12));
+            let name_pad = band(&pl::add(&name_len, &n(3)), !3);
+            let desc_pad = band(&pl::add(&desc_len, &n(3)), !3);
+            if !pl::le(&pl::add(&pl::add(&pos, &name_pad), &desc_pad), &pl::length(&val(&buff))) {
+                return Ok(n(0));
+            }
+            let name = substr(it, &val(&buff), &pos, Some(&name_len))?;
+            pos = pl::add(&pos, &pl::add(&name_pad, &desc_pad));
+            if !(pl::str_eq(&name, "FDO\0") && pl::num_eq(&type_, &n(0xcafe1a7e))) {
+                continue;
+            }
+            // JSON must be null-terminated and null-padded
+            let mut json = substr(it, &val(&buff), &pl::sub(&pos, &desc_pad), Some(&desc_len))?;
+            if re(r"\0+$", "").subst(&mut json, false, |_| Vec::new()) == 0 {
+                continue;
+            }
+            let tbl = call(it, "GetTagTable", vec![pl::s("Image::ExifTool::EXE::UAPI8")])?;
+            pl::method(it, et, "ProcessDirectory", vec![hash(&[("DirName", pl::s("UAPI8")), ("DataPt", pl::sref(json))]), tbl])?;
+        }
+    }
+    Ok(n(1))
+}
+
+/// Process ELF file, including the UAPI.8 notes
+/// Inputs: 0) ExifTool ref, 1) dirInfo ref (with RAF and DataPt)
+/// Returns: 1 on success
+pub fn process_elf(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
+    ret(process_elf_impl(it, &arg(&a, 0), &arg(&a, 1))?)
 }
 
 /// Extract information from an EXE file
@@ -782,21 +960,8 @@ pub fn process_exe(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
         if fast3 {
             return ret(n(1));
         }
-        let b5 = call(it, "Get8u", vec![rf(&buff), n(5)])?;
-        call(it, "SetByteOrder", vec![pl::s(if pl::num_eq(&b5, &n(1)) { "II" } else { "MM" })])?;
-        tag_table_ptr = call(it, "GetTagTable", vec![pl::s("Image::ExifTool::EXE::ELF")])?;
-        let d = hash(&[("DataPt", rf(&buff)), ("DataPos", n(0)), ("DataLen", size.clone()), ("DirLen", size.clone())]);
-        pl::method(it, &et, "ProcessDirectory", vec![d, tag_table_ptr])?;
-        // override file type if this is a library or object file
-        let oft = et.get("VALUE").get("ObjectFileType");
-        let key = if oft.truthy() { oft } else { n(0) };
-        let over = match &*key.to_bytes() {
-            b"1" => Some(("ELF object file", "O")),
-            b"3" => Some(("ELF shared library", "SO")),
-            _ => None,
-        };
-        if let Some((d, e)) = over {
-            pl::method(it, &et, "OverrideFileType", vec![pl::s(d), Value::Undef, pl::s(e)])?;
+        if !process_elf_impl(it, &et, &hash(&[("RAF", raf.clone()), ("DataPt", rf(&buff))]))?.truthy() {
+            warn(it, &et, "Error processing ELF metadata")?;
         }
         return ret(n(1));
     //
@@ -895,6 +1060,7 @@ pub fn process_exe(it: &mut Interp, a: Vec<Value>, _w: Want) -> ER<Vec<Value>> {
 /// Register the subs ported so far; the others still run from the Perl.
 pub fn register(it: &mut Interp) {
     it.define_native("Image::ExifTool::EXE::ProcessCHM", process_chm);
+    it.define_native("Image::ExifTool::EXE::ProcessUAPI8", process_uapi8);
     it.define_native("Image::ExifTool::EXE::ReadUnicodeStr", read_unicode_str);
     it.define_native("Image::ExifTool::EXE::ProcessPEVersion", process_pe_version);
     it.define_native("Image::ExifTool::EXE::GetFileOffset", get_file_offset);
@@ -902,5 +1068,6 @@ pub fn register(it: &mut Interp) {
     it.define_native("Image::ExifTool::EXE::ProcessPEDict", process_pe_dict);
     it.define_native("Image::ExifTool::EXE::MachOverride", mach_override);
     it.define_native("Image::ExifTool::EXE::ExtractMachTags", extract_mach_tags);
+    it.define_native("Image::ExifTool::EXE::ProcessELF", process_elf);
     it.define_native("Image::ExifTool::EXE::ProcessEXE", process_exe);
 }
