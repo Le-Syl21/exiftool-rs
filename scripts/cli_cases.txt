@@ -304,6 +304,8 @@ W|-api StrictWrite=0 -EXIF:Copyright=x more/badexif.heic
 W|-EXIF:Copyright=x more/badexif.heic images/Canon.jpg
 W|-EXIF:Copyright=x -o images/out.heic more/badexif.heic
 W|-all= more/badexif.heic
+W|-EXIF:Copyright= more/badexif.heic images/Canon.jpg
+W|-EXIF:Copyright= images/Canon.jpg more/badexif.heic images/Nikon.jpg
 R|-a -G1 -s more/jbrd_noend.jxl
 R|-v3 more/jbrd_noend.jxl
 W|-v3 -Artist=me -XMP:Title=t more/jbrd_noend.jxl
