@@ -1687,6 +1687,7 @@ mod tests {
         value: String,
         description: String,
         labelled_by: Vec<accesskit::NodeId>,
+        children: Vec<accesskit::NodeId>,
         read_only: bool,
     }
 
@@ -1706,6 +1707,11 @@ mod tests {
                 return self.value.clone();
             }
             String::new()
+        }
+
+        /// Whether a node of that role holds this one, at any depth.
+        fn within(&self, role: accesskit::Role, tree: &[Node]) -> bool {
+            tree.iter().find(|p| p.children.contains(&self.id)).is_some_and(|p| p.role == role || p.within(role, tree))
         }
     }
 
@@ -1736,6 +1742,7 @@ mod tests {
                 value: n.value().unwrap_or_default().to_string(),
                 description: n.description().unwrap_or_default().to_string(),
                 labelled_by: n.labelled_by().to_vec(),
+                children: n.children().to_vec(),
                 read_only: n.is_read_only(),
             })
             .collect()
@@ -2061,7 +2068,10 @@ mod tests {
     /// A button of the question about the edits.
     fn answer(tree: &[Node], label: &str) -> egui::Event {
         assert!(tree.iter().any(|n| n.value == "Save the changes to a.jpg?"), "no question");
-        click(tree.iter().find(|n| n.role == accesskit::Role::Button && n.label == label).expect("the button"))
+        // (the dialog's own: with no edit confirmed yet the toolbar's button
+        // is named "Save" as well, and egui gives the nodes in no order)
+        let button = |n: &&Node| n.role == accesskit::Role::Button && n.label == label && n.within(accesskit::Role::Dialog, tree);
+        click(tree.iter().find(button).expect("the button"))
     }
 
     fn names(dir: &std::path::Path) -> Vec<String> {
